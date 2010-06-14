@@ -1,0 +1,75 @@
+#!/usr/bin/perl -w
+use strict;
+use FindBin;
+use Config::Std;
+use DBI;
+use Tk;
+use Tk::ROText;
+use utf8;
+
+use lib "$FindBin::RealBin/../lib";
+use htx;
+use htx::pos_db;
+use htx::pos_bill;
+use htx::pos_func;
+use htx::pos_head;
+use htx::pos_info;
+use htx::pos_itms;
+use htx::pos_nums;
+use htx::pos_pays;
+use htx::pos_style;
+use htx::transaction;
+
+
+# Globals & config
+my $htx = {};    ### TODO: Make this an htx object
+read_config $CONFIG_FILE => $htx->{cfg};
+
+# Database setup
+connect_db($htx);
+load_items($htx);
+
+# Open the first transaction
+$htx->{last_trn} = undef;
+$htx->{trn} = new htx::transaction($htx);
+
+# Setup and show the GUI
+layout_screen($htx);
+$htx->{trn}->set_display_state();
+MainLoop;
+exit 0;
+
+                            ####### O #######
+
+# Layout main screen
+sub layout_screen {
+    my $htx = shift;
+    my $mw = $htx->{mw} = MainWindow->new( -background => $COLOR_BG );
+
+    # Set us fullscreen
+    my $sh = $mw->screenheight;
+    my $sw = $mw->screenwidth;
+    $sh = 768 if $sh > 768;     # TEMP
+    $sw = 1024 if $sw > 1024;   # TEMP
+    $mw->geometry("${sw}x${sh}+0+0");
+    $mw->resizable( 0, 0 );    # Can't change size
+#    $mw->overrideredirect(1);  # remove all window decorations
+    $mw->title("Hauntix Ticketing System")
+        ; #not visible, since we turn of window decos, but useful when debugging
+
+    # Screen sections
+    $htx->{head} = htx::pos_head->new($mw, $htx)->fill()->start();
+    $htx->{head}->place(-x =>   0, -y =>   0, @{$htx->{head}->{wantsize}});
+    $htx->{nums} = htx::pos_nums->new($mw, $htx)->fill()->start();
+    $htx->{nums}->place(-x =>   0, -y =>  77, @{$htx->{nums}->{wantsize}});
+    $htx->{itms} = htx::pos_itms->new($mw, $htx)->fill()->start();
+    $htx->{itms}->place(-x => 250, -y =>  77, @{$htx->{itms}->{wantsize}});
+    $htx->{pays} = htx::pos_pays->new($mw, $htx)->fill()->start();
+    $htx->{pays}->place(-x => 660, -y =>  77, @{$htx->{pays}->{wantsize}});
+    $htx->{bill} = htx::pos_bill->new($mw, $htx)->fill()->start();
+    $htx->{bill}->place(-x => 660, -y => 237, @{$htx->{bill}->{wantsize}});
+    $htx->{info} = htx::pos_info->new($mw, $htx)->fill()->start();
+    $htx->{info}->place(-x =>   0, -y => 477, @{$htx->{info}->{wantsize}});
+    $htx->{func} = htx::pos_func->new($mw, $htx)->fill()->start();
+    $htx->{func}->place(-x =>   0, -y => 608, @{$htx->{func}->{wantsize}});
+}

@@ -1,0 +1,60 @@
+#=============================================================================
+#
+# Hauntix Point of Sale GUI - Style constants
+#
+#-----------------------------------------------------------------------------
+
+use strict;
+use warnings;
+
+package htx::pos_style;
+require Exporter;
+our @ISA    = qw(Exporter);
+our @EXPORT = qw(
+    $COLOR_BG
+    $COLOR_FG
+    $COLOR_NOP
+    $COLOR_DIM
+    $COLOR_LIT
+    $COLOR_RED
+    $COLOR_VIO
+    $COLOR_DKGRN
+    $COLOR_LTGRN
+    $COLOR_BTN_NOP
+    $COLOR_BTN_PRD
+    $COLOR_BTN_TAX
+    $COLOR_BTN_UPG
+    $COLOR_BTN_DSC
+    $FONT_XXL
+    $FONT_XL
+    $FONT_LG
+    $FONT_BG
+    $FONT_MD
+    $FONT_SM
+    $FONT_XS);
+
+our $COLOR_BG    = "#555533";    # green-ish
+our $COLOR_FG    = "#000000";
+our $COLOR_NOP   = "#e3e3e3";
+our $COLOR_DIM   = "#aaaaaa";
+our $COLOR_LIT   = "#ddddcc";
+our $COLOR_RED   = "maroon";
+our $COLOR_VIO   = "#553355";
+our $COLOR_DKGRN = "#555533";
+our $COLOR_LTGRN = "#c5e3c5";
+
+our $COLOR_BTN_NOP = "#e3e3e3";  # Unused POS button background
+our $COLOR_BTN_PRD = "#c5e3c5";  # Product button background (green-ish)
+our $COLOR_BTN_TAX = "#e3dcc5";  # Taxable Product button background (gold-ish)
+our $COLOR_BTN_UPG = "#c5c5e3";  # Upgrade button background (blue-ish)
+our $COLOR_BTN_DSC = "#e3c5c5";  # Discount button background (red-ish)
+
+our $FONT_XXL = "sans-serif 35";    # Standard extra extra large font
+our $FONT_XL  = "sans-serif 28";    # Standard extra large font
+our $FONT_LG  = "sans-serif 21";    # Standard large font
+our $FONT_BG  = "sans-serif 17";    # Standard big font
+our $FONT_MD  = "sans-serif 12";    # Standard medium font
+our $FONT_SM  = "sans-serif 9";     # Standard small font
+our $FONT_XS  = "sans-serif 7";     # Standard extra small font
+
+1;

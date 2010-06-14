@@ -1,0 +1,166 @@
+#!/usr/bin/perl -w
+#
+# Simple command-line interface to credit card processing
+#
+use strict;
+use warnings;
+use lib '../lib';
+use Config::Std;
+use Getopt::Long;
+use Pod::Usage;
+use Time::HiRes qw/gettimeofday tv_interval/;
+use htx;
+use htx::cc;
+
+my $opts = {};
+GetOptions ($opts, "help|h",
+                   "account-number|a=s",
+                   "batch|b=s",
+                   "ccv2|c=s",
+                   "duplicate-check|d",
+                   "expires|e=s",
+                   "track|t=s",
+                   "verbose|v") or pod2usage(2);
+pod2usage(1) if $opts->{help};
+
+my $htx = {};    ### TODO: Make this an htx object
+read_config $CONFIG_FILE => $htx->{cfg};
+
+my $cmd = $ARGV[0] || q{};
+exit charge($htx, $opts)  if $cmd =~ m/^charge$/i;
+exit refund($htx, $opts)  if $cmd =~ m/^refund$/i;
+exit inquire($htx, $opts) if $cmd =~ m/^inquire$/i;
+exit settle($htx, $opts)  if $cmd =~ m/^settle$/i;
+die "*** Invalid command\n";
+
+
+sub charge {
+    my ($htx, $opts) = @_;
+    my $amt = $ARGV[1] || q{};
+    die "*** Invalid amount, specify dollars like 1.23\n"
+        if $amt !~ m/^\d+(\.\d{0,2})?/;
+    my $t0 = [gettimeofday];
+    my $dup = $opts->{'duplicate-check'}? "CHECKING_ON": "CHECKING_OFF";
+    my $rsp = $opts->{track} 
+        ? htx::cc::charge_swiped($htx,
+                                Track  => $opts->{track},
+                                DuplicateMode => $dup,
+                                Amount => $amt)
+        : htx::cc::charge_keyed($htx,
+                                AcctNum  => $opts->{'account-number'} || q{},
+                                ExpDate  => $opts->{expires} || q{},
+                                CardCode => $opts->{ccv2}    || q{},
+                                DuplicateMode => $dup,
+                                Amount   => $amt);
+    die "*** No response from processor\n" if !$rsp;
+    my $elapsed = tv_interval ( $t0, [gettimeofday]);
+    foreach my $k (sort keys %$rsp) {
+        printf "\%-26s => \%s\n", $k, $rsp->{$k};
+    }
+    print "Elapsed time $elapsed seconds\n";
+    return 0 if $rsp->{ResponseCode} eq "000";
+    return 1;
+}
+
+sub refund {
+    my ($htx, $opts) = @_;
+    my $amt = $ARGV[1] || q{};
+    die "*** Invalid amount, specify dollars like 1.23\n"
+        if $amt !~ m/^\d+(\.\d{0,2})?/;
+    my $t0 = [gettimeofday];
+    my $dup = $opts->{'duplicate-check'}? "CHECKING_ON": "CHECKING_OFF";
+    my $rsp = $opts->{track} 
+        ? htx::cc::refund_swiped($htx,
+                                Track  => $opts->{track},
+                                DuplicateMode => $dup,
+                                Amount => $amt)
+        : htx::cc::refund_keyed($htx,
+                                AcctNum  => $opts->{'account-number'} || q{},
+                                ExpDate  => $opts->{expires} || q{},
+                                DuplicateMode => $dup,
+                                Amount   => $amt);
+    die "*** No response from processor\n" if !$rsp;
+    my $elapsed = tv_interval ( $t0, [gettimeofday]);
+    foreach my $k (sort keys %$rsp) {
+        printf "\%-26s => \%s\n", $k, $rsp->{$k};
+    }
+    print "Elapsed time $elapsed seconds\n";
+    return 0 if $rsp->{ResponseCode} eq "000";
+    return 1;
+}
+
+sub inquire {
+    my ($htx, $opts) = @_;
+    my $batchnum = $ARGV[1] || q{};
+    die "*** Invalid batch number\n" if $batchnum !~ m/^\d+$/;
+
+    my $t0 = [gettimeofday];
+    my $rsp = htx::cc::batch_inquiry($htx, $batchnum);
+    die "*** No response from processor\n" if !$rsp;
+
+    my $elapsed = tv_interval ( $t0, [gettimeofday]);
+    foreach my $k (sort keys %$rsp) {
+        printf "\%-26s => \%s\n", $k, $rsp->{$k};
+    }
+    print "Elapsed time $elapsed seconds\n";
+    return 0 if $rsp->{ResponseCode} eq "000";
+    return 1;
+}
+
+sub settle {
+    my ($htx, $opts) = @_;
+
+    my $t0 = [gettimeofday];
+    my $rsp = htx::cc::batch_settle($htx);
+    die "*** No response from processor\n" if !$rsp;
+
+    my $elapsed = tv_interval ( $t0, [gettimeofday]);
+    foreach my $k (sort keys %$rsp) {
+        printf "\%-26s => \%s\n", $k, $rsp->{$k};
+    }
+    print "Elapsed time $elapsed seconds\n";
+    return 0 if $rsp->{ResponseCode} eq "000";
+    return 1;
+}
+
+__END__
+
+=head1 NAME
+
+ccproc - Simple interface to credit card processing
+
+=head1 SYNOPSIS
+
+ccproc [options] charge amount
+ccproc [options] refund amount
+ccproc [options] inquire batchnum
+ccproc [options] settle
+
+ Options:
+  -h    --help              Usage summary
+  -a    --account-number    Card account number
+  -c    --ccv2              Card verification code
+  -d    --duplicate-check   Enable duplicate checking
+  -e    --expires           Expiration date (YYMM)
+  -t    --track             Track data from swipe
+
+=head1 OPTIONS
+
+=over 8
+
+=item B<-help>
+
+Print a brief help message and exit.
+
+=item B<-man>
+
+Prints the manual page and exits.
+
+=back
+
+=head1 DESCRIPTION
+
+B<This program> will read the given input file(s) and do something
+useful with the contents thereof.
+
+=cut

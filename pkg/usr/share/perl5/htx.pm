@@ -1,284 +1,89 @@
 #=============================================================================
 #
-# Hauntix Common Routines
+# Hauntix Common Stuff
 #
 #-----------------------------------------------------------------------------
 
 use strict;
 use warnings;
-use LWP::Simple;
-use URI;
 
 package htx;
+  require Exporter;
+  our @ISA = qw(Exporter);
+  our @EXPORT = qw($CONFIG_FILE 
+                   $HTX_NAME
+                   $HTX_VERSION
+                   _c cents commify _d dollar dollars _nl);
 
-# ======= Constants =======
-our $CONFIG_FILE = '/etc/opt/hauntix/hauntix.conf';
 
+  our $HTX_NAME    = "Hauntix Ticketing System";
+  our $HTX_VERSION = "v0.2";
+  our $CONFIG_FILE = '../../../etc/opt/hauntix/hauntix.conf'; # for testing
+##our $CONFIG_FILE = '/etc/opt/hauntix/hauntix.conf';
 
-# ======= Finance Functions =======
-
-# X-Charge gateway response codes
-our %XCHG_CODE = (
-    '000' => 'Approval',
-    '001' => 'Decline',
-    '002' => 'Call',
-    '003' => 'Success',
-    '004' => 'Inquiry',
-    '005' => 'Alias Success',
-    '800' => 'Parsing Error',
-    '801' => 'Maximum Request Data Exceeded Error',
-    '802' => 'Duplicate Field Error',
-    '803' => 'Improper DLL Error',
-    '804' => 'Specification Version Error',
-    '805' => 'Authentication Error',
-    '806' => 'Production Merchant Set Up Error',
-    '807' => 'Test Merchant Set Up Error',
-    '808' => 'Development Merchant Set Up Error',
-    '809' => 'Required Field Not Sent Error',
-    '810' => 'Inconsistent Conditional Field Error',
-    '811' => 'Improper Field Data Error',
-    '812' => 'Unrecognized Name / Tag Error',
-    '813' => 'Duplicate Transaction Error',
-    '814' => 'Invalid Reference Error',
-    '815' => 'Transaction Already Voided',
-    '816' => 'Transaction Already Captured',
-    '817' => 'Empty Batch',
-    '818' => 'Merchant Locked For Settlement',
-    '819' => 'Merchant Locked for Maintenance',
-    '820' => 'Temporary Service Outage - Retry Transaction',
-    '821' => 'Processing Host Unavailable',
-    '822' => 'Maximum Batch Size Exceeded',
-    '823' => 'Invalid Account Data',
-    '824' => 'Industry Mismatch Error',
-    '825' => 'Rejected',
-    '900' => 'TSYS Error',
-    );
-
-#
-# Submit a charge from a card (present) that was keyed in.
-# Required args:  $htx, then...
-#        AcctNum  => "5454545454545454",
-#        ExpDate  => "1210",
-#        CardCode => "998",
-#        Amount   => "1.01"
-# You may also override any of the other args by passing them like ther required args.
-#
-# Returns a hashref containing response values, else undef.
-# Important keys in the hashref are:
-#   ResponseCode => "000" is good, otherwise a problem occurred
-#       Note "820" means Temporary Service Outage - Retry Transaction
-#            "813" means Duplicate Transaction Error
-#   ResponseDescription => text as to what happened
-#   TransactionID
-#   ApprovalCode
-#
-sub cc_charge_keyed {
-    my ($htx, %ccdat) = @_;
-    return _cc_post_and_parse(
-        $htx,
-        {   SpecVersion => $htx->{cfg}->{ccr}->{SpecVersion}
-                || "XWeb3.0",
-            XWebID  => $htx->{cfg}->{ccr}->{XWebID},
-            POSType => $htx->{cfg}->{ccr}->{POSType}
-                || "PC",
-            AuthKey         => $htx->{cfg}->{ccr}->{AuthKey},
-            Mode            => $htx->{cfg}->{ccr}->{Mode},
-            Industry        => $htx->{cfg}->{ccr}->{Industry},
-            TerminalID      => $htx->{cfg}->{ccr}->{TerminalID},
-            PinCapabilities => $htx->{cfg}->{ccr}->{PinCapabilities}
-                || "FALSE",
-            TrackCapabilities => $htx->{cfg}->{ccr}->{TrackCapabilities}
-                || "NONE",
-
-            #        TrackingID      => $htx->{cfg}->{ccr}->{TrackingID},
-            TransactionType => "CreditSaleTransaction",
-            DuplicateMode   => "CHECKING_OFF",
-            CustomerPresent => "TRUE",
-            CardPresent     => "TRUE",
-            ECI             => "7",
-            %ccdat
-        }
-    );
+# Cleanup tags for named arg notation
+sub _c {
+    my %args  = @_;
+    my %clean = ();
+    foreach my $k (keys %args) {
+        my $ck = lc $k;
+        $ck =~ s/^\s*-//;
+        $clean{$ck} = $args{$k};
+    }
+    return %clean;
 }
 
-#
-# Submit a charge from a swiped card.  Defaults to Track2 data.
-# Required args:  $htx, then...
-#        Track  => "....",
-#        Amount   => "1.01"
-#
-# Sample card swipe data:
-#   ;4777788899900025=1203101100001936?
-#   ;4777788899900007=12041012531134412?
-# Remove trailing newlines (chomp) the track data before passing to here.
-
-sub cc_charge_swiped {
-    my ($htx, %ccdat) = @_;
-    # Split the swipe into fields
-#    return "Missing Track data from card swipe"
-#        if !exists $ccdat{Track};
-#    if ($ccdat{Track} !~ m{^
-#                           ;                    # Start Sentinel
-#                           (?<pan>\d{10,19})    # Primary account number
-#                           =                    # Field separator
-#                           (?<expdat>\d{4})     # Expiration date YYMM
-#                           (?<svccod>\d{3})     # Service code
-#                           (?<dscdta>\w{1,13})  # Discretionary data (guide says max 10 chars, but test data has 13)
-#                           \?                   # End sentinal (?) cvt to 0x0F for tx
-#                           (?<lrc>.)?           # Longitudinal redundancy check - swipers often omit
-#                           $}xis) {
-#        return "Card swipe track does not match expected Track 2 format";
-#    }
-#    # Compute/Check the LRC
-#    my $lrc = 0;
-#    for my $i (0..length($ccdat{Track})) {
-#        $lrc ^= ord(substr($ccdat{Track},$i,1));
-#    }
-#    my $track_to_send = ";$+{pan}=$+{expdat}$+{svccod}$+{dscdta}?".chr($lrc);
-
-    # Instead of AcctNum and ExpDate, send "Track" data.
-    #   Set TrackCapabilities to "TRACK1", "TRACK2", or "BOTH"
-    return _cc_post_and_parse(
-        $htx,
-        {   SpecVersion => $htx->{cfg}->{ccr}->{SpecVersion}
-                || "XWeb3.0",
-            XWebID  => $htx->{cfg}->{ccr}->{XWebID},
-            POSType => $htx->{cfg}->{ccr}->{POSType}
-                || "PC",
-            AuthKey         => $htx->{cfg}->{ccr}->{AuthKey},
-            Mode            => $htx->{cfg}->{ccr}->{Mode},
-            Industry        => $htx->{cfg}->{ccr}->{Industry},
-            TerminalID      => $htx->{cfg}->{ccr}->{TerminalID},
-            PinCapabilities => $htx->{cfg}->{ccr}->{PinCapabilities}
-                || "FALSE",
-            TrackCapabilities => $htx->{cfg}->{ccr}->{TrackCapabilities}
-                || "TRACK2",
-
-            #        TrackingID      => $htx->{cfg}->{ccr}->{TrackingID},
-            TransactionType => "CreditSaleTransaction",
-            DuplicateMode   => "CHECKING_OFF",
-            CustomerPresent => "TRUE",
-            CardPresent     => "TRUE",
-            ECI             => "7",
-            %ccdat,
- #           Track           => $track_to_send,
-        }
-    );
+# Re-dash tags so we can give 'em back to Perl/Tk, which wants leading dashes
+sub _d {
+    my %args  = @_;
+    my %dashed = ();
+    foreach my $k (keys %args) {
+        my $ck = lc $k;
+        $ck =~ s/^\s*-//;   # pull it first, so we don't double-up
+        $dashed{"-$ck"} = $args{$k};
+    }
+    return %dashed;
 }
 
-#
-# Submit a charge from a non-present card (MOTO)
-#
-sub cc_charge_moto {
+# Returns integer cents given a formatted dollar string
+sub cents {
+    my $fdol = shift;
+    $fdol =~ s{\x{2212}}{-};    # fancy minus sign back to normal
+    $fdol =~ s/[^\-\d\.]//g;    # remove any non-digit, minus, or decimal pt
+    $fdol ||= 0;
+    return int($fdol*100);
 }
 
-#
-# Submit a refund request - card present
-#
-sub cc_refund_keyed {
-    my ($htx, %ccdat) = @_;
-    return _cc_post_and_parse(
-        $htx,
-        {   SpecVersion => $htx->{cfg}->{ccr}->{SpecVersion}
-                || "XWeb3.0",
-            XWebID  => $htx->{cfg}->{ccr}->{XWebID},
-            POSType => $htx->{cfg}->{ccr}->{POSType}
-                || "PC",
-            AuthKey         => $htx->{cfg}->{ccr}->{AuthKey},
-            Mode            => $htx->{cfg}->{ccr}->{Mode},
-            Industry        => $htx->{cfg}->{ccr}->{Industry},
-            TerminalID      => $htx->{cfg}->{ccr}->{TerminalID},
-            PinCapabilities => $htx->{cfg}->{ccr}->{PinCapabilities}
-                || "FALSE",
-            TrackCapabilities => $htx->{cfg}->{ccr}->{TrackCapabilities}
-                || "NONE",
-
-            #        TrackingID      => $htx->{cfg}->{ccr}->{TrackingID},
-            #        TrackingID      => "Watch this 123",
-            TransactionType => "CreditReturnTransaction",
-            DuplicateMode   => "CHECKING_OFF",
-            CustomerPresent => "TRUE",
-            CardPresent     => "TRUE",
-            %ccdat
-        }
-    );
+# Put commas every three digits, watching for decimal point too
+sub commify {
+    my $a = shift;
+    $a = reverse $a;
+    $a =~ s/(\d{3})(?=\d)(?!\d*\.)/$1,/g;
+    $a = reverse $a;
+    return $a;
 }
 
-#
-# Inquire about the batch amount.
-#   Batchnum is six digits, ex: "000007"
-#
-sub cc_batch_inquiry {
-    my ($htx, $batchnum) = @_;
-    return _cc_post_and_parse(
-        $htx,
-        {   SpecVersion => $htx->{cfg}->{ccr}->{SpecVersion}
-                || "XWeb3.0",
-            XWebID  => $htx->{cfg}->{ccr}->{XWebID},
-            POSType => $htx->{cfg}->{ccr}->{POSType}
-                || "PC",
-            AuthKey         => $htx->{cfg}->{ccr}->{AuthKey},
-            Mode            => $htx->{cfg}->{ccr}->{Mode},
-            Industry        => $htx->{cfg}->{ccr}->{Industry},
-            TerminalID      => $htx->{cfg}->{ccr}->{TerminalID},
-            PinCapabilities => $htx->{cfg}->{ccr}->{PinCapabilities}
-                || "FALSE",
-            TrackCapabilities => $htx->{cfg}->{ccr}->{TrackCapabilities}
-                || "NONE",
-
-            #        TrackingID      => $htx->{cfg}->{ccr}->{TrackingID},
-            #        TrackingID      => "Watch this 123",
-            TransactionType      => "BatchRequestTransaction",
-            BatchTransactionType => "INQUIRY",
-            BatchNum             => $batchnum,
-        }
-    );
+# Returns a semi-formatted dollar string, given integer cents
+sub dollar {
+    my $cents = shift;
+    my $str = q{$} . commify(sprintf('%4.2f', $cents / 100.0));
+    $str =~ s{\$\-}{-\$};    # Put a plain minus sign in front
+    return $str;
 }
 
-#
-# Settle the batch amount now.
-#
-sub cc_batch_settle {
-    my ($htx) = @_;
-    return _cc_post_and_parse(
-        $htx,
-        {   SpecVersion => $htx->{cfg}->{ccr}->{SpecVersion}
-                || "XWeb3.0",
-            XWebID  => $htx->{cfg}->{ccr}->{XWebID},
-            POSType => $htx->{cfg}->{ccr}->{POSType}
-                || "PC",
-            AuthKey         => $htx->{cfg}->{ccr}->{AuthKey},
-            Mode            => $htx->{cfg}->{ccr}->{Mode},
-            Industry        => $htx->{cfg}->{ccr}->{Industry},
-            TerminalID      => $htx->{cfg}->{ccr}->{TerminalID},
-            PinCapabilities => $htx->{cfg}->{ccr}->{PinCapabilities}
-                || "FALSE",
-            TrackCapabilities => $htx->{cfg}->{ccr}->{TrackCapabilities}
-                || "NONE",
-
-            #        TrackingID      => $htx->{cfg}->{ccr}->{TrackingID},
-            #        TrackingID      => "Watch this 123",
-            TransactionType      => "BatchRequestTransaction",
-            BatchTransactionType => "SETTLEMENT",
-        }
-    );
+# Returns a formatted dollar string, given integer cents
+sub dollars {
+    my $cents = shift;
+    my $str = q{$} . commify(sprintf('%4.2f', $cents / 100.0));
+    $str =~ s{\$\-}{\x{2212}\$};    # Put a "real" minus sign in front
+    return $str;
 }
 
-#
-# Common fn to post and parse the response
-#
-sub _cc_post_and_parse {
-    my ($htx, $subdat) = @_;
-    my $url = URI->new($htx->{cfg}->{ccr}->{url});
-    $url->query_form(%$subdat);
-    my $rstr = LWP::Simple::get "$url";
-    return undef if !defined $rstr;
-
-    # Response is a URI encoded string.  Decode it.
-    my $ruri = URI->new();
-    $ruri->query($rstr);
-    my %rhash = $ruri->query_form();
-    return \%rhash;
+# Convert literal '/n' into a newline character
+sub _nl {
+    my $a = shift;
+    $a =~ s{\\n}{\n}mg;
+    return $a;
 }
 
 1;
