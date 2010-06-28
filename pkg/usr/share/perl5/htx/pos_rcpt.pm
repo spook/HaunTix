@@ -81,13 +81,20 @@ sub new {
 #
 sub print_receipt {
     my $this = shift;
-    my $drv  = $this->{drv};
-    return if !$drv->queue;
+    my $htx = $this->{htx};
+    my $cfg = $htx->{cfg};
+
+    # Printing enabled?
+    my $enabled = $cfg->{pos}->{receipt_print_enabled};
+    return if !$enabled;
+
     $this->print_header();
     $this->print_sales();
     $this->print_totals();
     $this->print_payments();
     $this->print_footer();
+
+    my $drv  = $this->{drv};
     $drv->submit;
     return $this;
 }

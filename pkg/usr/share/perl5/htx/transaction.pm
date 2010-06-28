@@ -190,6 +190,7 @@ sub change {
 sub complete {
     my $this = shift;
     my $htx  = $this->{htx};
+    my $cfg  = $htx->{cfg};
 
     # Write the transaction to the database
     $this->_save_transaction;
@@ -203,7 +204,12 @@ sub complete {
 
     # Print the receipt
     my $rct = new htx::pos_rcpt($htx, $this);
-     $rct->print_receipt;
+    $rct->print_receipt;
+
+    # Sound
+    system("aplay -q $cfg->{sound}->{trn_complete} &")
+        if $cfg->{sound}->{enabled} 
+        && -r $cfg->{sound}->{trn_complete};
 }
 
 # Return error string
@@ -349,8 +355,18 @@ sub retally {
     $this->{change}
         = $this->{trnCashAmount} 
         + $this->{trnCheckAmount}
-        + $this->{trnCCAmount} 
+        + $this->{trnCCAmount}
         - $this->{total};
+### TEST
+print "\nTransaction tally:\n";
+print "  Subtotal \t$this->{subtotal}\n";
+print "  Tax Amount \t$this->{trnTaxAmount}\n";
+print "  Cash Amount\t$this->{trnCashAmount}\n";
+print "  Check Amount\t$this->{trnCheckAmount}\n";
+print "  CC Amount\t$this->{trnCCAmount}\n";
+print "  Total    \t$this->{total}\n";
+print "  Change/owed\t$this->{change}\n";
+### END TEST
 }
 
 # Return the list of sales

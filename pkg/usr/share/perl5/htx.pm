@@ -13,13 +13,12 @@ package htx;
   our @EXPORT = qw($CONFIG_FILE 
                    $HTX_NAME
                    $HTX_VERSION
-                   _c cents commify _d dollar dollars _nl);
+                   _c cent cents commify _d dollar dollars _nl);
 
 
   our $HTX_NAME    = "Hauntix Ticketing System";
   our $HTX_VERSION = "v0.2";
-  our $CONFIG_FILE = '../../../etc/opt/hauntix/hauntix.conf'; # for testing
-##our $CONFIG_FILE = '/etc/opt/hauntix/hauntix.conf';
+  our $CONFIG_FILE = '/etc/htx/hauntix.conf';
 
 # Cleanup tags for named arg notation
 sub _c {
@@ -45,11 +44,24 @@ sub _d {
     return %dashed;
 }
 
+# Returns an integer cent amount given a float dollar amount
+sub cent {
+    my $fdol = shift;
+    return int($fdol*100.00 + 0.5);
+}
+
 # Returns integer cents given a formatted dollar string
 sub cents {
     my $fdol = shift;
-    $fdol =~ s{\x{2212}}{-};    # fancy minus sign back to normal
-    $fdol =~ s/[^\-\d\.]//g;    # remove any non-digit, minus, or decimal pt
+    $fdol =~ s{\x{2212}}{-}mg;  # fancy minus sign back to normal
+    $fdol =~ s/[^\-\d\.]//mg;   # remove any non-(digit, minus, or decimal pt)
+    $fdol =~ s/\.\.+/./mg;      # multiple dots to one
+
+    # Only one leading negative sign allowed
+    my $neg = $fdol =~ m/^-/;
+    $fdol =~ s/-//mg;
+    $fdol = -$fdol if $neg;
+
     $fdol ||= 0;
     return int($fdol*100);
 }

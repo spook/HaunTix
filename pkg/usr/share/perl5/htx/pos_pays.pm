@@ -9,21 +9,23 @@ use warnings;
 use FindBin;
 use Tk;
 use Tk::Dialog;
+use Tk::DoCommand;
+use Tk::ProgressBar;
 use htx::frame;
 
 package htx::pos_pays;
-require Exporter;
-our @ISA    = qw(Exporter htx::frame);
-our @EXPORT = qw();
-use htx;
-use htx::cc;
-use htx::pop_cc;
-use htx::pop_check;
-use htx::pos_style;
-use htx::transaction;
+  require Exporter;
+  our @ISA    = qw(Exporter htx::frame);
+  our @EXPORT = qw();
+  use htx;
+  use htx::cc;
+  use htx::pop_cc;
+  use htx::pop_check;
+  use htx::pos_style;
+  use htx::transaction;
 
-my $FW = 365;
-my $FH = 160;
+  my $FW = 365;
+  my $FH = 160;
 
 #
 # Make a new payments  panel
@@ -99,9 +101,10 @@ sub process_cash {
     my $nums = $htx->{nums};
 
     # Get & verify amount - order: amt given, amt in numbar, total, -change
-    $amt ||= int($nums->get_amt() * 100)
-        || int($nums->get_tot() * 100
-            || ($nums->get_chg() < 0 ? $nums->get_chg() * -100 : 0));
+    $amt ||= cent($nums->get_amt)
+            || cent($nums->get_tot)
+            || ($nums->get_chg() < 0 ? cent(-$nums->get_chg): 0);
+
     return $nums->set_msg("Bad Amount: $amt", 3000)
         if $amt !~ m/^\d+$/;
 
@@ -124,9 +127,9 @@ sub process_cc {
 
     # Amount to show - order: amt given, amt in numbar, total, -change
     $amt 
-        ||= int($nums->get_amt() * 100)
-        || ($nums->get_chg() < 0 ? $nums->get_chg() * -100 : 0)
-        || int($nums->get_tot() * 100);
+        ||= cent($nums->get_amt)
+        || ($nums->get_chg() < 0 ? cent(-$nums->get_chg) : 0)
+        || cent($nums->get_tot());
     return $nums->set_msg("Bad Amount: $amt", 5000)
         if $amt !~ m/^\d+$/;
 
@@ -137,68 +140,205 @@ sub process_cc {
     my $popup = htx::pop_cc->new($mw, $htx)->fill();
     $popup->set_max($maxamt);
     my $pressed = $popup->show($amt, q{});
-    if ($pressed eq "Full Amount") {
-        $trn->cc($maxamt);
-        $trn->ccinfo($popup->get_info());
-    }
-    elsif ($pressed eq "OK") {
 
-        # Process the CC info
-        my $track
-            = $popup->{AcctNum}  =~ m/(;\d{13,19}=\d{16}\?)/ ? $1
-            : $popup->{CardCode} =~ m/(;\d{13,19}=\d{16}\?)/ ? $1
-            : $popup->{ExpDate}  =~ m/(;\d{13,19}=\d{16}\?)/ ? $1
-            :                                                  q{};
+    # Process charge
+    if ($pressed eq "Full Amount") {
+        $popup->set_amt($maxamt);
+    }
+    if (   $pressed eq "OK"
+        || $pressed eq "Full Amount")
+    {
+
+        # Popup window to show progress
         my $ccproc = $mw->Toplevel;
         $ccproc->title("Processing Credit Card");
-        $ccproc->geometry("300x200+300+200");
+        $ccproc->geometry("700x275+300+200");
         $ccproc->deiconify;
         $ccproc->raise;
-        my $ccstat = $ccproc->Label(
-            -text => "Processing " . $popup->get_amt() . " charge...")->pack;
-        $ccproc->Button(
-            -text    => 'Cancel',
-            -command => sub {$ccproc->withdraw}
+        $ccproc->{_canned}  = 0;
+        $ccproc->{_comment} = $popup->get_info;
+        $ccproc->{_amount}  = $popup->get_amt;
+        $ccproc->{_stat}    = $ccproc->Label(
+            -text => "Processing "
+                . dollars($popup->get_amt)
+                . " charge...",
+            -font => $FONT_BG
         )->pack;
 
-        # Process the card, see if it's good
-        my $rsp
-            = $track
-            ? htx::cc::charge_swiped(
-            $htx,
-            Track  => $track,
-            Amount => $popup->get_amt() / 100
-            )
-            : htx::cc::charge_keyed(
-            $htx,
-            AcctNum  => $popup->{AcctNum},
-            ExpDate  => $popup->{ExpDate},
-            CardCode => $popup->{CardCode},
-            Amount   => $popup->get_amt() / 100
-            );
+        # Progress bar
+        $ccproc->{_prog} = $ccproc->ProgressBar(
+            -gap    => 0,
+            -length => 600,
+            -colors => [0, 'green', 50, 'yellow', 80, 'red']
+        )->pack;
+        $ccproc->{_prog}->value(0);
 
-        # If good, add to the transaction
-        $ccstat->configure(
-            -text => "Response: " . $rsp->{ResponseDescription});
-        if ($rsp && $rsp->{ResponseCode} eq "000") {
-            $trn->cc($popup->get_amt());
-            $trn->ccinfo($popup->get_info());
-            $ccproc->withdraw;
-        }
-        print "Response Code = $rsp->{ResponseCode}\n";           ### TEST
-        print "Response Text = $rsp->{ResponseDescription}\n";    ### TEST
-        print "TransactionID = $rsp->{TransactionID}\n";          ### TEST
-        print "ApprovalCode  = $rsp->{ApprovalCode}\n";           ### TEST
-        sleep 7;                                                  ### TEST
+        # Process the card
+        $ccproc->Label(
+            -text => "Result details: ",
+            -font => $FONT_MD
+        )->pack;
+        my $amt = sprintf '%4.2f', $popup->get_amt/100.0;
+        my $dup = $popup->get_dup? q{} : "-d ";
+        my $cmd
+            = $popup->get_track
+            ? "ccproc charge $dup -t '" . $popup->get_track . "' $amt"
+            : "ccproc charge $dup -a '"
+            . $popup->get_acct
+            . "' -c '"
+            . $popup->get_ccv
+            . "' -e '"
+            . $popup->get_expdate
+            . "' $amt";
+        $ccproc->{_dc} = $ccproc->DoCommand(
+            -height  => 5,
+            -width   => 74,
+            -command => $cmd
+        )->pack;
+
+        $ccproc->{_b_cancel} = $ccproc->Button(
+            -text    => 'Cancel',
+            -font    => $FONT_LG,
+            -command => sub {
+                $ccproc->{_canned} = 1;
+                $ccproc->{_dc}->kill_command;
+            }
+        )->pack(-side => 'left', -padx => 50);
+        $ccproc->{_b_ok} = $ccproc->Button(
+            -state   => 'disabled',
+            -text    => 'OK',
+            -font    => $FONT_LG,
+            -command => sub {
+                $ccproc->withdraw;
+             ##   $ccproc->destroy;
+            }
+        )->pack(-side => 'right', -padx => 50);
+        $ccproc->{_b_retry} = $ccproc->Button(
+            -state   => 'disabled',
+            -text    => 'Try Again',
+            -font    => $FONT_LG,
+            -command => sub {$ccproc->{_prog}->value(0);
+                             $ccproc->{_dc}->start_command;
+                             $this->after(210, sub {$this->_watch_ccproc($ccproc)});
+                            }
+        )->pack(-side => 'right', -padx => 50);
+
+        # Go...
+        $ccproc->{_dc}->start_command;
+        $this->after(210, sub {$this->_watch_ccproc($ccproc)});
+
     }
     else {
-        $nums->set_msg("CC Cancelled", 3000);
+        $nums->set_msg("CC Cancelled", 1000);
         return 0;
     }
 
-    # Show the new bill and change amounts
-    $bill->update();
-    $nums->set_chg($trn->change() / 100.0);
+}
+
+sub _watch_ccproc {
+    my ($this, $ccproc) = @_;
+    my $htx  = $this->{htx};
+    my $cfg  = $htx->{cfg};
+    my $trn  = $htx->{trn};
+    my $bill = $htx->{bill};
+    my $nums = $htx->{nums};
+
+    # Update progress bar
+    my $pb  = $ccproc->{_prog};
+    my $val = $pb->value;
+    $pb->value($val + int(0.047 * (100 - $val)));
+
+    # Done?
+    my $dc = $ccproc->{_dc};
+    if (!$dc->is_done) {
+
+        # queue-up for later
+        $this->after(210, sub {$this->_watch_ccproc($ccproc)});
+        return;
+    }
+    $ccproc->{_b_ok}->configure(-state => 'normal');
+    $ccproc->{_b_retry}->configure(-state => 'disabled');
+    $ccproc->{_b_cancel}->configure(-state => 'disabled');
+
+    # Success or failure?
+    my $out  = $dc->get_output;
+    my $code = $out =~ m/^\s*ResponseCode\s+=>\s+(\d+)\s*$/im    ? $1 : q{};
+    my $desc = $out =~ m/^\s*ResponseDescription\s+=>\s+(.+)$/im ? $1 : q{};
+    my $trid = $out =~ m/^\s*TransactionID\s+=>\s+(.+)\s*$/im    ? $1 : q{};
+    if ($code eq "000") {
+        # Approved
+        $pb->value(0);
+        my $apvc = $out =~ m/^\s*ApprovalCode\s+=>\s+(\d+)$/im ? $1 : q{};
+        my $batc = $out =~ m/^\s*BatchNum\s+=>\s+(\d+)$/im     ? $1 : q{};
+        $ccproc->{_stat}->configure(
+            -text => "$desc \#$apvc",
+            -fg   => $COLOR_DKGRN,
+            -bg   => $COLOR_LTGRN
+        );
+
+        # Update the transaction
+        $trn->cc($ccproc->{_amount});
+        $trn->ccinfo($ccproc->{_comment});
+
+        # Show the new bill and change amounts
+        $bill->update();
+        $nums->set_chg($trn->change() / 100.0);
+
+        # Auto-close timer
+        $this->after(5000, sub {$ccproc->withdraw;
+                              ###  $ccproc->destroy;
+                               });    # autoclose
+
+        # Sound
+        system("aplay -q $cfg->{sound}->{cc_approve} &")
+            if $cfg->{sound}->{enabled} 
+            && -r $cfg->{sound}->{cc_approve};
+    }
+    elsif ($code =~ m/^\d+$/) {
+
+        # Denied
+        $ccproc->{_stat}->configure(
+            -text => "$desc\nCode $code",
+            -fg   => $COLOR_RED,
+            -bg   => $COLOR_LTRED
+        );
+        $ccproc->{_b_retry}->configure(-state => 'normal');
+
+        # Sound
+        system("aplay -q $cfg->{sound}->{cc_deny} &")
+            if $cfg->{sound}->{enabled} 
+            && -r $cfg->{sound}->{cc_deny};
+    }
+    else {
+        if ($ccproc->{_canned}) {
+            $ccproc->{_stat}->configure(
+                -text =>
+                    "CANCELLED\nNote: The transaction may have gone thru.",
+                -fg => $COLOR_BG,
+                -bg => $COLOR_LIT
+            );
+
+        # Sound
+        system("aplay -q $cfg->{sound}->{cc_cancel} &")
+            if $cfg->{sound}->{enabled} 
+            && -r $cfg->{sound}->{cc_cancel};
+        }
+        else {
+
+            # Internal error
+            $ccproc->{_stat}->configure(
+                -text => "Yikes! We had an internal error",
+                -fg   => $COLOR_VIO,
+                -bg   => $COLOR_GOLD
+            );
+            $ccproc->{_b_retry}->configure(-state => 'normal');
+
+            # Sound
+            system("aplay -q $cfg->{sound}->{cc_error} &")
+                if $cfg->{sound}->{enabled} 
+                && -r $cfg->{sound}->{cc_error};
+        }
+    }
 }
 
 #
@@ -214,9 +354,9 @@ sub process_check {
 
     # Amount to show - order: amt given, amt in numbar, total, -change
     $amt 
-        ||= int($nums->get_amt() * 100)
-        || ($nums->get_chg() < 0 ? $nums->get_chg() * -100 : 0)
-        || int($nums->get_tot() * 100);
+        ||= cent($nums->get_amt)
+        || ($nums->get_chg() < 0 ? cent(-$nums->get_chg) : 0)
+        || cent($nums->get_tot);
     return $nums->set_msg("Bad Amount: $amt", 5000)
         if $amt !~ m/^\d+$/;
 
@@ -237,7 +377,7 @@ sub process_check {
         $trn->checkinfo($popup->get_info());
     }
     else {
-        $nums->set_msg("Check Cancelled", 3000);
+        $nums->set_msg("Check Cancelled", 1000);
         return 0;
     }
 

@@ -17,6 +17,8 @@ our @EXPORT = qw(
     $COLOR_DIM
     $COLOR_LIT
     $COLOR_RED
+    $COLOR_LTRED
+    $COLOR_GOLD
     $COLOR_VIO
     $COLOR_DKGRN
     $COLOR_LTGRN
@@ -39,6 +41,8 @@ our $COLOR_NOP   = "#e3e3e3";
 our $COLOR_DIM   = "#aaaaaa";
 our $COLOR_LIT   = "#ddddcc";
 our $COLOR_RED   = "maroon";
+our $COLOR_LTRED = "#ffcccc";
+our $COLOR_GOLD  = "#e3dcc5";
 our $COLOR_VIO   = "#553355";
 our $COLOR_DKGRN = "#555533";
 our $COLOR_LTGRN = "#c5e3c5";

@@ -128,12 +128,104 @@ sub print_ticket {
     my $htx = $this->{htx};
     my $cfg = $htx->{cfg};
 
-    # If no queue, ticket printing is disabled
+    # Ticket printing enabled?
+    my $enabled = $cfg->{pos}->{ticket_print_enabled};
+    return if !$enabled;
+
+    # Split by formatter
+    my $format = $cfg->{pos}->{ticket_print_format};
+    if ($format eq "T055020") {
+        # 5.5" x 2" stock
+        $this->print_ticket_T055020();
+    }
+    else {
+        # Default (receipt) format
+        $this->print_ticket_default_format();
+    }
+}
+
+sub print_ticket_T055020 {
+    ### TODO:  *** Restructure this to a format/driver model
+    ### TODO: Error handling
+
+    my $this = shift;
+    my $htx = $this->{htx};
+    my $cfg = $htx->{cfg};
+    my $enabled = $cfg->{pos}->{ticket_print_enabled};
     my $queue = $cfg->{pos}->{ticket_print_queue};
-    return if !$queue;
 
     # Load the appropriate driver
-    my $drvnam = $cfg->{pos}->{ticket_print_driver} || "drv_epson_tm88";
+    my $drvnam = $cfg->{pos}->{ticket_print_driver} || "drv_dpl";
+    my $drvpth = "htx/$drvnam.pm";
+    require $drvpth;
+    my $drvmod = "htx::$drvnam";
+    my $drv = $this->{drv} = $drvmod->new;
+    $drv->queue($queue);
+
+    # Get info
+    my $name    = $cfg->{haunt}->{name}    || 'Haunted House';
+    my $desc    = $cfg->{haunt}->{desc}    || q{};
+    my $slogan  = $cfg->{haunt}->{slogan}  || q{};
+    my $site    = $cfg->{haunt}->{site}    || q{};
+    my $website = $cfg->{haunt}->{website} || q{};
+    my $addr0   = $cfg->{haunt}->{addr0}   || q{};
+    my $addr1   = $cfg->{haunt}->{addr1}   || q{};
+    my $addr2   = $cfg->{haunt}->{addr2}   || q{};
+    my $ticnum = encode($this->{tixId}, $this->{tixCode});
+    my $sale = $this->{sal}->{salName};
+    my $tclass = $sale =~ m/VIP/i?  "VIP" : "Reg";
+
+    # Reset the printer
+    $drv->reset;
+
+    # Body
+    $drv->cmd("1X11" . "000" . "0510" . "0001" . "L195021"); # Black bar
+    $drv->cmd("1311000" . "0514" . "0050" . "Admit One $tclass");
+    $drv->cmd("1911A12" . "0485" . "0005" . "Sat 30-Oct-2010 10:30p");          ### TODO DATE or GA
+    $drv->cmd("1X11" . "000" . "0460" . "0001" . "L195021"); # Black bar
+    $drv->cmd("1311000" . "0463" . "0047" . "Non-Refundable");
+
+    $drv->cmd("1111000" . "0452" . "0047" . "Hauntix v0.2 TID13470331");        ### TODO transaction id
+
+    $drv->cmd("2911A24" . "0430" . "0142" . $name);
+    $drv->cmd("2911A10" . "0413" . "0130" . $desc);
+    $drv->cmd("2911A18" . "0425" . "0100" . "10:30 Sat - Oct 30th");            ### TODO DATE or GA
+    $drv->cmd("2911A08" . "0393" . "0088" . "Please Arrive 15 Minutes Early.");
+    $drv->cmd("2911A10" . "0435" . "0065" . "Western Museum of Mining & Industry");
+    $drv->cmd("2911A10" . "0400" . "0050" . $addr0);
+    $drv->cmd("2911A12" . "0389" . "0033" . $website);
+    $drv->cmd("2911A12" . "0363" . "0017" . "Total Terror!");
+    $drv->cmd("2911A08" . "0421" . "0007" . "Ticket is Non-Refundable.  One-time use only.");
+
+    $drv->cmd("1911A08" . "0177" . "0031" . "VIP - VIP - VIP - VIP - VIP")
+        if $tclass eq 'VIP';
+    $drv->cmd("1e00047" . "0130" . "0013" . $ticnum);   # Barcode
+    $drv->cmd("1311000" . "0113" . "0043" . $ticnum);   # HRI
+
+    $drv->cmd("1X11" . "000" . "0100" . "0001" . "B188350007007"); # Box wid hgt thk-t/b thk-sides
+
+    # Stub
+    $drv->cmd("1X11" . "000" . "0074" . "0001" . "L190024");     # Black Bar L wid hgt
+    $drv->cmd("1911A12" . "0075" . "0005" . "Sat 30-Oct-2010 10:30p");          ### TODO DATE or GA
+    $drv->cmd("1e00030" . "0040" . "0013" . $ticnum);   # Barcode
+    $drv->cmd("1211000" . "0028" . "0059" . $ticnum);   # HRI
+    $drv->cmd("1X11" . "000" . "0003" . "0001" . "L195021");     # Black bar
+    $drv->cmd("1311000" . "0007" . "0050" . "Admit One $tclass");
+
+    # Page cut and submit
+    $drv->feed_and_cut;
+    $drv->submit;
+}
+
+sub print_ticket_format_default {
+    my $this = shift;
+    my $htx = $this->{htx};
+    my $cfg = $htx->{cfg};
+    my $enabled = $cfg->{pos}->{ticket_print_enabled};
+    my $queue = $cfg->{pos}->{ticket_print_queue};
+
+    # Load the appropriate driver
+    my $drvnam = $cfg->{pos}->{ticket_print_driver} || "drv_dpl";
     my $drvpth = "htx/$drvnam.pm";
     require $drvpth;
     my $drvmod = "htx::$drvnam";
@@ -146,7 +238,7 @@ sub print_ticket {
     # Ticket header
     $drv->say("      ADMIT ONE      ", 'rev,wide');
     $drv->say($this->{sal}->{salName}, 'wide,center');
-    $drv->say("  GENERAL ADMISSION  ", 'rev,wide');
+    $drv->say("  GENERAL ADMISSION  ", 'rev,wide');     ### TODO: date or GA
     $drv->say("Non-Refundable",        'wide,center');
     $drv->say(q{ }x42, 'rev');
 
@@ -218,7 +310,7 @@ sub decode {
 
 # Ticket id (and code) to ticket number
 #   We include two digits of randomness in every ticket number
-#   to reduce the probability to 1% of guessing a code.
+#   to reduce the probability of guessing a code.
 #   Then we use a check digit as a quick verification.
 #     number = id + two-random-code-digits + check-digit
 sub encode {

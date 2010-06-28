@@ -31,6 +31,7 @@ exit charge($htx, $opts)  if $cmd =~ m/^charge$/i;
 exit refund($htx, $opts)  if $cmd =~ m/^refund$/i;
 exit inquire($htx, $opts) if $cmd =~ m/^inquire$/i;
 exit settle($htx, $opts)  if $cmd =~ m/^settle$/i;
+pod2usage(1);
 die "*** Invalid command\n";
 
 
@@ -131,10 +132,10 @@ ccproc - Simple interface to credit card processing
 
 =head1 SYNOPSIS
 
-ccproc [options] charge amount
-ccproc [options] refund amount
-ccproc [options] inquire batchnum
-ccproc [options] settle
+ ccproc [options] charge amount
+ ccproc [options] refund amount
+ ccproc [options] inquire batchnum
+ ccproc [options] settle
 
  Options:
   -h    --help              Usage summary
