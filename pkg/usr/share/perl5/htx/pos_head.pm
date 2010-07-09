@@ -72,6 +72,8 @@ sub start {
 
     $htx->{clock_tmr}
         = $this->repeat(1000, sub {_update_current_time($htx->{clock_lbl})});
+    $htx->{stat_tmr}
+        = $this->repeat(3000, sub {$this->_update_system_status});
 
     return $this;
 }
@@ -92,6 +94,7 @@ sub title_frame {
     my $this = shift;
     my $htx  = $this->{htx};
     my $f    = $this->Frame(-borderwidth => 1, -relief => 'groove');
+    $this->{title_f} = $f;
     $f->Label(
         -text       => 'Hauntix Ticketing System',
         -font       => "$FONT_LG bold",
@@ -109,6 +112,7 @@ sub title_frame {
 sub userinfo_frame {
     my $this = shift;
     my $f = $this->Frame(-borderwidth => 1, -relief => 'groove');
+    $this->{user_f} = $f;
     $f->Label(
         -text => 'User info goes here',
         -font => "$FONT_XS bold"
@@ -124,27 +128,28 @@ sub status_frame {
     my $this = shift;
     my $htx  = $this->{htx};
     my $f    = $this->Frame(-borderwidth => 1, -relief => 'groove');
+    $this->{status_f} = $f;
     $f->Label(
-        -text => 'Status info goes here',
-        -font => "$FONT_XS bold"
-    )->pack();
-    my $dbstat = $htx->{dbh} || '---';
+        -text => 'System Status',
+        -font => "$FONT_SM bold"
+    )->grid(-row => 0, -column => 0, -columnspan => 2, -sticky => "ew");
+    my $dbstat = $htx->{db} && $htx->{db}->ping? 'OK' : '---';
     $htx->{stat_db_lbl} = $f->Label(
-        -text => "Database: $dbstat",
+        -text => '--',
         -font => $FONT_XS
-    )->pack(-anchor => 'w');
-    $htx->{stat_rep_lbl} = $f->Label(
-        -text => 'Replication: XX',
+    )->grid(-row => 1, -column => 0, -sticky => "w");
+    $htx->{stat_sync_lbl} = $f->Label(
+        -text => '--',
         -font => $FONT_XS
-    )->pack(-anchor => 'w');
+    )->grid(-row => 2, -column => 0, -sticky => "w");
     $htx->{stat_lan_lbl} = $f->Label(
-        -text => 'LAN: XX',
+        -text => '--',
         -font => $FONT_XS
-    )->pack(-anchor => 'w');
+    )->grid(-row => 1, -column => 1, -sticky => "e");
     $htx->{stat_net_lbl} = $f->Label(
-        -text => 'Internet: XX',
+        -text => '--',
         -font => $FONT_XS
-    )->pack(-anchor => 'w');
+    )->grid(-row => 2, -column => 1, -sticky => "e");
     return $f;
 }
 
@@ -152,6 +157,19 @@ sub _update_current_time {
     my $lbl = shift;
     $lbl->configure(
         -text => strftime("%a %d-%b-%Y %H:%M:%S %Z", localtime(time())));
+}
+
+sub _update_system_status {
+    my $this = shift;
+    my $htx  = $this->{htx};
+
+    my $dbstat = $htx->{db} && $htx->{db}->ping? 'OK' : '---';
+    $htx->{stat_db_lbl}->configure(-text => "Database: $dbstat");
+    $htx->{stat_sync_lbl}->configure(-text => 'Web-Sync: XX');
+
+    my $lan_stat = qx(ip addr 2>&1) =~ m/eth\d+:\s+\<.*?(LOWER_UP|NO-CARRIER)/sim? $1 : 'Unknown';
+    $htx->{stat_lan_lbl}->configure(-text => "LAN: $lan_stat");
+    $htx->{stat_net_lbl}->configure(-text => 'Internet: XX');
 }
 
 1;

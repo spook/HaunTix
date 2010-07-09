@@ -78,7 +78,7 @@ sub reserve_more_tickets {
 # FACTORY METHOD: Create a new ticket and place it on hold
 sub create_and_hold {
     my ($htx, $sal) = @_;
-    my $dbh = $htx->{dbh};
+    my $db = $htx->{db};
 
     # Create the ticket object
     my $tic = new htx::ticket($htx);
@@ -88,35 +88,17 @@ sub create_and_hold {
 
     # Load it in the database
     my $hold_duration = "0 00:13:00";   ### TODO: load from config
-    my $sth
-        = $dbh->prepare("INSERT INTO tickets SET "
-            . "salId = "    . $dbh->quote($sal->{salId} || 0) . q{,}
-            . "trnId = "    . $dbh->quote($sal->{trnId} || 0) . q{,}
-            . "tixCode = "  . $dbh->quote($tic->{tixCode})    . q{,}
-            . "tixState = " . $dbh->quote($tic->{tixState})   . q{,}
-            . "tixHoldUntil = ADDTIME(NOW()," . $dbh->quote($hold_duration) . ");");
-    return ($tic->{err} = "SQL statement preparation error: " . $sth->err(),
-        undef)
-        if $sth->err();
-    $sth->execute();
-    return ($tic->{err} = "SQL statement execution error: " . $sth->err(),
-        undef)
-        if $sth->err();
+    my $err = $db->insert("INSERT INTO tickets SET "
+            . "salId = "    . $db->quote($sal->{salId} || 0) . q{,}
+            . "trnId = "    . $db->quote($sal->{trnId} || 0) . q{,}
+            . "tixCode = "  . $db->quote($tic->{tixCode})    . q{,}
+            . "tixState = " . $db->quote($tic->{tixState})   . q{,}
+            . "tixHoldUntil = ADDTIME(NOW()," . $db->quote($hold_duration) . ");");
+    return ($tic->{err} = $db->error, undef) if $db->error;
 
-    # Get back the tixId  TODO:  Make a common db routine for this
-    $sth = $dbh->prepare("SELECT LAST_INSERT_ID();");
-    return ($tic->{err} = "SQL statement preparation error: " . $sth->err(),
-        undef)
-        if $sth->err();
-    $sth->execute();
-    return ($tic->{err} = "SQL statement execution error: " . $sth->err(),
-        undef)
-        if $sth->err();
-    my $ar = $sth->fetchrow_arrayref();
-    return ($tic->{err} = "Error fetching last_insert_id row: " . $sth->err(),
-        undef)
-        if $sth->err();
-    $tic->{tixId} = $ar->[0];
+    # Get back the tixId
+    $tic->{tixId} = $db->last_id;
+    return ($tic->{err} = $db->error, undef) if $db->error;
 
     # Return this new ticket object
     return (q{}, $tic);

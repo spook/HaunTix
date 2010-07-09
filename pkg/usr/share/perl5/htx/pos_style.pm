@@ -27,6 +27,7 @@ our @EXPORT = qw(
     $COLOR_BTN_TAX
     $COLOR_BTN_UPG
     $COLOR_BTN_DSC
+    $COLOR_YELLOW
     $FONT_XXL
     $FONT_XL
     $FONT_LG
@@ -46,6 +47,7 @@ our $COLOR_GOLD  = "#e3dcc5";
 our $COLOR_VIO   = "#553355";
 our $COLOR_DKGRN = "#555533";
 our $COLOR_LTGRN = "#c5e3c5";
+our $COLOR_YELLOW = "yellow";
 
 our $COLOR_BTN_NOP = "#e3e3e3";  # Unused POS button background
 our $COLOR_BTN_PRD = "#c5e3c5";  # Product button background (green-ish)

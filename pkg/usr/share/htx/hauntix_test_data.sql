@@ -12,48 +12,66 @@ insert into config set
 insert into products set
   prdName = "Regular Ticket",
   prdCost = 1300,
+  prdClass = "REG",
   prdIsTicket = true,
   prdScreenPosition = 0;
 
 insert into products set
   prdName = "VIP Ticket",
   prdCost = 1800,
+  prdClass = "VIP",
   prdIsTicket = true,
   prdScreenPosition = 3;
+
+insert into products set
+  prdName = "Regular Timed",
+  prdCost = 1300,
+  prdClass = "REG",
+  prdIsTicket = true,
+  prdIsTimed = true,
+  prdScreenPosition = 9;
+
+insert into products set
+  prdName = "VIP Timed",
+  prdCost = 1800,
+  prdClass = "VIP",
+  prdIsTicket = true,
+  prdIsTimed = true,
+  prdScreenPosition = 12;
 
 insert into products set
   prdName = "T-Shirt SM",
   prdCost = 1000,
   prdIsTaxable = true,
-  prdDscClass = "merchandise",
+  prdClass = "merchandise",
   prdScreenPosition = 1;
 
 insert into products set
   prdName = "T-Shirt MD",
   prdCost = 1000,
   prdIsTaxable = true,
-  prdDscClass = "merchandise",
+  prdClass = "merchandise",
   prdScreenPosition = 4;
 
 insert into products set
   prdName = "T-Shirt LG",
   prdCost = 1000,
   prdIsTaxable = true,
-  prdDscClass = "merchandise",
+  prdClass = "merchandise",
   prdScreenPosition = 7;
 
 insert into products set
   prdName = "T-Shirt XL",
   prdCost = 1000,
   prdIsTaxable = true,
-  prdDscClass = "merchandise",
+  prdClass = "merchandise",
   prdScreenPosition = 10;
 
 insert into upgrades set
   upgName = "VIP Upgrade",
   upgFromPrdId = 1,
   upgToPrdId = 2,
-  upgScreenPosition = 9;    # no upgCost, should be null which means to compute automatically
+  upgScreenPosition = 18;    # no upgCost, should be null which means to compute automatically
 
 insert into discounts set
   dscName = "Military Discount",

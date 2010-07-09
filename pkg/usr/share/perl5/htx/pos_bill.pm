@@ -40,8 +40,40 @@ sub new {
     );
     $this->{wantsize} = [-width => $FW, -height => $FH];
     $this->{htx} = $htx;
+    $this->{icnt} = 0;  # item count
+    $this->{isel} = 0;  # selected item (for delete) 0 = none
     bless($this, $class);
     return $this;
+}
+
+# Remove an item from the sale
+sub do_del {
+    my $this = shift;
+    my $htx  = $this->{htx};
+    my $trn  = $htx->{trn};
+
+    return if !$this->{isel};
+    $trn->remove_item($this->{isel});
+    $this->{isel} = @{$trn->{sales}} if $this->{isel} > @{$trn->{sales}};
+    $this->update;
+}
+
+# Move the selection marker up
+sub do_sel_up {
+    my $this = shift;
+    my $htx  = $this->{htx};
+    my $trn  = $htx->{trn};
+    $this->{isel}-- if $this->{isel};
+    $this->update;
+}
+
+# Move the selection marker down
+sub do_sel_dn {
+    my $this = shift;
+    my $htx  = $this->{htx};
+    my $trn  = $htx->{trn};
+    $this->{isel}++ if $this->{isel} < @{$trn->{sales}};
+    $this->update;
 }
 
 #
@@ -69,10 +101,14 @@ sub new {
 #           Paid CC(s)...
 #           Change Given/Still Owed...
 #       Footer:
-#           (printed receipt only) Barcode of transaction #
-#           Transaction number again
-#           Date & time
-#           Product Counts
+#           (printed receipt only) 
+#               Barcode of transaction #
+#               Transaction number again
+#               Date & time
+#               Product Counts
+#           (on-screen only:)
+#               One-line sales summary - item counts...
+#               Up/Down and delete buttons
 #
 sub fill {
     my $this = shift;
@@ -112,22 +148,35 @@ sub fill_sales {
     my $this = shift;
     my $htx  = $this->{htx};
     my $trn  = $htx->{trn};
+    $this->{icnt} = 0;  # for selection, works with {isel}
 
-    # Show products first
+    # Show ticket products first
     foreach my $sale ($trn->sales()) {
         next unless $sale->{salType} eq 'prd';
+        next unless $sale->{salIsTicket};
+        $this->{icnt}++;
+        $this->fill_sale_line($sale);
+    }
+
+    # Show non-ticket products
+    foreach my $sale ($trn->sales()) {
+        next unless $sale->{salType} eq 'prd';
+        next if $sale->{salIsTicket};
+        $this->{icnt}++;
         $this->fill_sale_line($sale);
     }
 
     # Then show upgrades
     foreach my $sale ($trn->sales()) {
         next unless $sale->{salType} eq 'upg';
+        $this->{icnt}++;
         $this->fill_sale_line($sale);
     }
 
     # Lastly, show discounts
     foreach my $sale ($trn->sales()) {
         next unless $sale->{salType} eq 'dsc';
+        $this->{icnt}++;
         $this->fill_sale_line($sale);
     }
 
@@ -147,6 +196,8 @@ sub fill_sale_line {
         : $sale->{salType} eq 'upg' ? $COLOR_TXT_UPG
         : $sale->{salType} eq 'dsc' ? $COLOR_TXT_DSC
         :                             $COLOR_TXT_NOP;
+    my @bg;
+    @bg = (-background => $COLOR_YELLOW) if $this->{isel} == $this->{icnt};
 
     my $qty    = $sale->{salQuantity};
     my $nam    = $sale->{salName};
@@ -156,7 +207,7 @@ sub fill_sale_line {
 
     # TODO if $qty > 99 || length($totstr) > 9 ... use TWO-LINE format
     # One-line format
-    my $iline = $this->Frame(-height => 28)->pack(-fill => 'x');
+    my $iline = $this->Frame(-height => 28, @bg)->pack(-fill => 'x');
     $iline->Label(
         -text       => $qty + 0,
         -font       => $FONT_SM,
@@ -372,21 +423,23 @@ sub fill_payments {
     }
 
     # CC
-    if ($trn->cc()) {
+    foreach my $chg ($trn->charges) {
+	next if $chg->rcode ne "000";
         my $line = $this->Frame(-height => 28)->pack(-fill => 'x');
-        my $cinfo = $trn->ccinfo() || q{};
+	my $masked = $chg->{chgMaskedAcctNum};
+	$masked =~ s/\*+/xx/;
         $line->Label(
-            -text   => "Paid CC $cinfo",
+            -text   => "$chg->{chgType} $chg->{chgCardType} $masked",
             -font   => $FONT_SM,
             -anchor => 'e'
             )->form(
-            -left   => '%36',
+            -left   => '%13',
             -right  => '%66',
             -top    => '%0',
             -bottom => '%100'
             );
         $line->Label(
-            -text   => dollars($trn->cc()),
+            -text   => dollars($chg->amount_charged),
             -font   => $FONT_SM,
             -anchor => 'e'
             )->form(
@@ -453,12 +506,34 @@ sub fill_footer {
     my $htx  = $this->{htx};
     my $trn  = $htx->{trn};
 
+    # Up/Down and delete buttons
+    my $dframe = $this->Frame(-height => 47)
+        ->pack(-side => 'bottom', -fill => 'x');
+    $this->{_selup_btn} = $dframe->Button
+                 (-text    => "\x{2191} Up",
+                  -font    => $FONT_MD,
+                  -command => sub {$this->do_sel_up},
+                  -state => $this->{isel}? 'normal' : 'disabled',
+                 )->grid(-row => 1, -column => 0, -sticky => 'nsew');
+    $this->{_del_btn} = $dframe->Button
+                 (-text    => "\x{2718} Remove Item",
+                  -font => $FONT_MD,
+                  -command => sub {$this->do_del},
+                  -state => $this->{isel}? 'normal' : 'disabled'
+                 )->grid(-row => 1, -column => 1, -sticky => 'nsew');
+    $this->{_seldn_btn} = $dframe->Button
+                 (-text    => "Down \x{2193}",
+                  -font => $FONT_MD,
+                  -command => sub {$this->do_sel_dn},
+                  -state => $this->{isel} < @{$trn->{sales}}? 'normal' : 'disabled',
+                 )->grid(-row => 1, -column => 2, -sticky => 'nsew');
+
     # Summary line - at bottom
     my $prdcount = $trn->{prdcount};    ### TODO: accessors
     my $upgcount = $trn->{upgcount};
     my $dsccount = $trn->{dsccount};
     my $cline
-        = $this->Frame(-height => 35)->pack(-side => 'bottom', -fill => 'x');
+        = $this->Frame(-height => 28)->pack(-side => 'bottom', -fill => 'x');
     $cline->Label(
         -text =>
             "$prdcount Items Sold * $upgcount Upgrades * $dsccount Discounts Given",

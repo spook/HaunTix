@@ -151,9 +151,17 @@ sub print_sales {
     my $htx  = $this->{htx};
     my $trn  = $htx->{trn};
 
-    # Show products first
+    # Show ticket products first
     foreach my $sale ($trn->sales()) {
         next unless $sale->{salType} eq 'prd';
+        next unless $sale->{salIsTicket};
+        $this->print_sale_line($sale);
+    }
+
+    # Show non-ticket products
+    foreach my $sale ($trn->sales()) {
+        next unless $sale->{salType} eq 'prd';
+        next if $sale->{salIsTicket};
         $this->print_sale_line($sale);
     }
 
@@ -222,7 +230,7 @@ sub print_payments {
 
     # Any money given yet?
     return
-        if !$trn->cash() && !$trn->check() && !$trn->cc();
+        if !$trn->cash && !$trn->check && !$trn->cc;
 
     # Divider line
     $drv->say((qq{-}x19).'  ', 'right');
@@ -242,17 +250,19 @@ sub print_payments {
     }
 
     # CC
-    if ($trn->cc()) {
+    foreach my $chg ($this->charges) {
+	next if $chg->rcode ne "000";
         # Masked CC and amount
-        my $ccmasked = "XXXXXXXXXXXX1234";  # TODO from transaction
-        $drv->say(sprintf('%s Paid CC %10s  ',
-                          $ccmasked,
-                          dollar($trn->cc())), 'right');
-        # TODO: Approval Code, Batch#, Gateway Trans ID
-        my $apprv = "541257";
-        my $batch = "000013";
-        my $cctrn = "000000000333";
-        $drv->put(sprintf("APV%6s B%6s TC%12s", $apprv, $batch, $cctrn),
+        my $ccmasked = $chg->{chgMaskedAcctNum};
+        $drv->say(sprintf('%s %s CC %10s  ',
+                          $chg->{chgMaskedAcctNum},
+                          $chg->{chgType},
+                          dollar($chg->amount_charged), 'right'));
+        # Approval Code, Batch#, Gateway Processor's Trans ID
+        $drv->put(sprintf("APV%6s B%6s TC%12s", 
+			  $chg->acode, 
+			  $chg->{chgBatchNum},
+			  $chg->{chgTransactionID}),
                   'tiny,right');
         $drv->say(q{ }x13, 'right');
     }

@@ -19,6 +19,7 @@ package htx::pos_pays;
   our @EXPORT = qw();
   use htx;
   use htx::cc;
+  use htx::charge;
   use htx::pop_cc;
   use htx::pop_check;
   use htx::pos_style;
@@ -156,9 +157,15 @@ sub process_cc {
         $ccproc->deiconify;
         $ccproc->raise;
         $ccproc->{_canned}  = 0;
-        $ccproc->{_comment} = $popup->get_info;
-        $ccproc->{_amount}  = $popup->get_amt;
-        $ccproc->{_stat}    = $ccproc->Label(
+        $ccproc->{_chg} = new htx::charge($htx);
+        $ccproc->{_chg}->comment($popup->get_info);
+        $ccproc->{_chg}->amount_requested($popup->get_amt);
+        $ccproc->{_chg}->dup_mode($popup->get_dup);
+        $ccproc->{_chg}->track($popup->get_track);
+        $ccproc->{_chg}->acct($popup->get_acct);
+        $ccproc->{_chg}->ccv($popup->get_ccv);
+        $ccproc->{_chg}->expdate($popup->get_expdate);
+        $ccproc->{_stat} = $ccproc->Label(
             -text => "Processing "
                 . dollars($popup->get_amt)
                 . " charge...",
@@ -178,8 +185,8 @@ sub process_cc {
             -text => "Result details: ",
             -font => $FONT_MD
         )->pack;
-        my $amt = sprintf '%4.2f', $popup->get_amt/100.0;
         my $dup = $popup->get_dup? q{} : "-d ";
+        my $amt = dol($popup->get_amt);
         my $cmd
             = $popup->get_track
             ? "ccproc charge $dup -t '" . $popup->get_track . "' $amt"
@@ -242,6 +249,7 @@ sub _watch_ccproc {
     my $trn  = $htx->{trn};
     my $bill = $htx->{bill};
     my $nums = $htx->{nums};
+    my $chg = $ccproc->{_chg};
 
     # Update progress bar
     my $pb  = $ccproc->{_prog};
@@ -251,7 +259,6 @@ sub _watch_ccproc {
     # Done?
     my $dc = $ccproc->{_dc};
     if (!$dc->is_done) {
-
         # queue-up for later
         $this->after(210, sub {$this->_watch_ccproc($ccproc)});
         return;
@@ -260,25 +267,31 @@ sub _watch_ccproc {
     $ccproc->{_b_retry}->configure(-state => 'disabled');
     $ccproc->{_b_cancel}->configure(-state => 'disabled');
 
-    # Success or failure?
-    my $out  = $dc->get_output;
-    my $code = $out =~ m/^\s*ResponseCode\s+=>\s+(\d+)\s*$/im    ? $1 : q{};
-    my $desc = $out =~ m/^\s*ResponseDescription\s+=>\s+(.+)$/im ? $1 : q{};
-    my $trid = $out =~ m/^\s*TransactionID\s+=>\s+(.+)\s*$/im    ? $1 : q{};
+    # Success or failure? Parse the output
+    $chg->parse_proc($dc->get_output);
+    my $code = $chg->rcode;
+    my $desc = $chg->rdesc;
     if ($code eq "000") {
+
         # Approved
-        $pb->value(0);
-        my $apvc = $out =~ m/^\s*ApprovalCode\s+=>\s+(\d+)$/im ? $1 : q{};
-        my $batc = $out =~ m/^\s*BatchNum\s+=>\s+(\d+)$/im     ? $1 : q{};
-        $ccproc->{_stat}->configure(
-            -text => "$desc \#$apvc",
+        $pb->value(0);  # Set progress bar back down
+        my $apvc = $chg->acode;
+        my $aamt = dollars($chg->amount_charged);
+        $ccproc->{_stat}->configure(    # show response and approval code
+            -text => "$aamt $desc \#$apvc",
             -fg   => $COLOR_DKGRN,
             -bg   => $COLOR_LTGRN
         );
 
+        # Save to the database
+        $chg->trnid($trn->trnid);
+        $chg->save;
+    ### TODO:  what to do on $chg->error ? ********
+        print STDERR $chg->error . "\n"
+            if $chg->error;
+
         # Update the transaction
-        $trn->cc($ccproc->{_amount});
-        $trn->ccinfo($ccproc->{_comment});
+        $trn->cc($chg);
 
         # Show the new bill and change amounts
         $bill->update();
@@ -287,7 +300,7 @@ sub _watch_ccproc {
         # Auto-close timer
         $this->after(5000, sub {$ccproc->withdraw;
                               ###  $ccproc->destroy;
-                               });    # autoclose
+                               });
 
         # Sound
         system("aplay -q $cfg->{sound}->{cc_approve} &")

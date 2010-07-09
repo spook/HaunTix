@@ -41,7 +41,7 @@ our $TRN_PHASE_FIN = 'z';    # Completed transaction
 sub new {
     my ($class, $htx) = @_;
     my $this = {
-### TODO:  add cashier, mod, station etc... to a transaction record
+### TODO:  add cashier, m.o.d., station etc... to a transaction record
         err     => q{},
         htx     => $htx,
         phase   => $TRN_PHASE_NEW,  # Transaction phase
@@ -52,11 +52,12 @@ sub new {
         trnCashAmount  => 0,        # Units are cents
         trnCheckAmount => 0,        # Units are cents
         trnCheckInfo   => q{},
-        trnCCAmount    => 0,        # Units are cents
-        trnCCInfo      => q{},
-        trnCCApproval  => q{},
-        trnCCTransNum  => q{},
+#        trnCCAmount    => 0,        # Units are cents
+#        trnCCInfo      => q{},
+#        trnCCApproval  => q{},
+#        trnCCTransNum  => q{},
         trnTaxRate     => 0,        # Tax rate (ex: 0.05 for 5%)
+	charges		=> [],
         taxAmount      => 0,        # Units are cents
         subtotal       => 0,        # Units are cents
         total          => 0,        # Units are cents
@@ -64,6 +65,7 @@ sub new {
         prdcount       => 0,        # Number of products sold
         upgcount       => 0,        # Number of upgrades sold
         dsccount       => 0,        # Number of discounts sold
+	cc_tally       => 0,	    # Credit/debit card totals (cents)
     };
     bless($this, $class);
     $this->phase_change(undef);
@@ -107,7 +109,8 @@ sub add_item {
     }
 
     # New sale
-    my $sal = {salType      => $item->{itmType},
+    my $sal = {trnId        => $this->{trnId},
+               salType      => $item->{itmType},
                salName      => $item->{itmName},
                salCost      => $item->{itmCost},
                salQuantity  => $qty,
@@ -143,21 +146,22 @@ sub cash {
     return $this->{trnCashAmount};
 }
 
+# Adds charge to list, or returns total of charges
 sub cc {
-    my ($this, $amt) = @_;
-    if (defined $amt) {
-        $this->{trnCCAmount} += $amt;
+    my ($this, $chg) = @_;
+    if (defined $chg) {
+        push @{$this->{charges}}, $chg;
         $this->retally;
         $this->phase_check;
         $this->set_display_state;
     }
-    return $this->{trnCCAmount};
+    return $this->{cc_tally};
 }
 
-sub ccinfo {
-    my ($this, $info) = @_;
-    $this->{trnCCInfo} = $info if defined $info;
-    return $this->{trnCCInfo};
+# Returns list of charges
+sub charges {
+	my $this = shift;
+	return @{$this->{charges}};
 }
 
 sub check {
@@ -241,8 +245,7 @@ sub owed {
 # Returns the amount paid so far
 sub paid {
     my $this = shift;
-    return $this->{trnCashAmount} + $this->{trnCheckAmount}
-        + $this->{trnCCAmount};
+    return $this->{change} + $this->{total};
 }
 
 #
@@ -321,8 +324,8 @@ sub phase_check {
 
 # Remove a sale item  ### TODO
 sub remove_item {
-    my $this = shift;
-    ### TODO: Remove item here
+    my ($this, $i) = @_;
+### TODO: Remove item here
     $this->retally;
     $this->phase_check;
     $this->set_display_state;
@@ -352,18 +355,31 @@ sub retally {
     }
     $this->{trnTaxAmount} = int($this->{taxtotal} * $this->{trnTaxRate} + 0.5);
     $this->{total}     = $this->{subtotal} + $this->{trnTaxAmount};
-    $this->{change}
-        = $this->{trnCashAmount} 
-        + $this->{trnCheckAmount}
-        + $this->{trnCCAmount}
-        - $this->{total};
+
+    # Add up payments
+    $this->{cc_tally} = 0;
+    foreach my $chg (@{$this->{charges}}) { ### TODO: use accessor fn's on $chg
+        $this->{cc_tally} += $chg->amount_charged 
+            if $chg->{chgType} eq "Charge"
+            && $chg->rcode eq "000";
+        $this->{cc_tally} -= $chg->amount_charged 
+            if $chg->{chgType} eq "Refund"
+            && $chg->rcode eq "000";
+        }
+
+    my $pmt = $this->{trnCashAmount} + $this->{trnCheckAmount}
+	+ $this->{cc_tally};
+    $this->{change} = $pmt - $this->{total};
 ### TEST
 print "\nTransaction tally:\n";
 print "  Subtotal \t$this->{subtotal}\n";
 print "  Tax Amount \t$this->{trnTaxAmount}\n";
 print "  Cash Amount\t$this->{trnCashAmount}\n";
 print "  Check Amount\t$this->{trnCheckAmount}\n";
-print "  CC Amount\t$this->{trnCCAmount}\n";
+print "  CC Amounts (" . scalar(@{$this->{charges}}) . "):\n";
+foreach my $chg (@{$this->{charges}}) {
+	print "    $chg->{chgType} $chg->{chgResponseCode} APV=$chg->{chgApprovalCode} Amt=$chg->{chgAmount}\n";
+}
 print "  Total    \t$this->{total}\n";
 print "  Change/owed\t$this->{change}\n";
 ### END TEST
@@ -451,90 +467,66 @@ sub set_display_state {
 sub _save_transaction {
     my $this = shift;
     my $htx = $this->{htx};
-    my $dbh = $htx->{dbh};
+    my $db = $htx->{db};
 
     ### WORKING HERE
 
     # Transaction record
-    my $sth
-        = $dbh->prepare(
+    my $err = $db->insert(
         "INSERT INTO transactions SET "
         ." trnId = $this->{trnId},"
         # trnTimestamp timestamp default now(),
-        ."trnStatus = ".$dbh->quote($this->{phase}) .q{,}
-        ."trnUser = " . $dbh->quote($ENV{USER}) .q{,}
+        ."trnStatus = ".$db->quote($this->{phase}) .q{,}
+        ."trnUser = " . $db->quote($ENV{USER}) .q{,}
         ."trnCashAmount = $this->{trnCashAmount},"
         ."trnCheckAmount = $this->{trnCheckAmount},"
-        ."trnCheckInfo = ".$dbh->quote($this->{trnCheckInfo}).q{,}
-        ."trnCCAmount = $this->{trnCCAmount},"
-        ."trnCCInfo = ".$dbh->quote($this->{trnCCInfo}).q{,}
-        ."trnCCApproval = ".$dbh->quote($this->{trnCCApproval}).q{,}
-        ."trnCCTransNum = ".$dbh->quote($this->{trnCCTransNum}).q{,}
-        ."trnTaxAmount = ".$dbh->quote($this->{trnTaxAmount}).q{;}
+        ."trnCheckInfo = ".$db->quote($this->{trnCheckInfo}).q{,}
+        ."trnTaxAmount = ".$db->quote($this->{trnTaxAmount}).q{;}
         );
-    return $this->{err} = "SQL statement preparation error: " . $sth->err()
-        if $sth->err();
-    $sth->execute();
-    return $this->{err} = "SQL statement execution error: " . $sth->err()
-        if $sth->err();
+    return $this->{err} = $db->error if $db->error;
+
+    # Note: Charge records are written when the cc processing goes thru
 
     # Sales records
     foreach my $sale ($this->sales) {
         ### TODO: Make a sale object and put this in there
-        my $sth
-            = $dbh->prepare(
+        my $err = $db->insert(
             "INSERT INTO sales SET "
-            ."trnId = " . $dbh->quote($sale->{trnId}) .q{,}
-            ."salName = " . $dbh->quote($sale->{salName}) .q{,}
-            ."salQuantity = " . $dbh->quote($sale->{salQuantity}) .q{,}
-            ."salCost = " . $dbh->quote($sale->{salCost}) .q{,}
-            ."salIsTaxable = ".$dbh->quote($sale->{salIsTaxable}).q{;}
+            ."trnId = " . $db->quote($sale->{trnId}) .q{,}
+            ."salName = " . $db->quote($sale->{salName}) .q{,}
+            ."salQuantity = " . $db->quote($sale->{salQuantity}) .q{,}
+            ."salCost = " . $db->quote($sale->{salCost}) .q{,}
+            ."salIsTaxable = ".$db->quote($sale->{salIsTaxable}).q{;}
             );
-        return $this->{err} = "SQL statement preparation error: " . $sth->err()
-            if $sth->err();
-        $sth->execute();
-        return $this->{err} = "SQL statement execution error: " . $sth->err()
-            if $sth->err();
+        return $this->{err} = $db->error if $db->error;
 
         # Get back the sale ID
-        $sth = $dbh->prepare("SELECT LAST_INSERT_ID();");
-        return ($this->{err} = "SQL statement preparation error: " . $sth->err(),
-            undef)
-            if $sth->err();
-        $sth->execute();
-        return ($this->{err} = "SQL statement execution error: " . $sth->err(),
-            undef)
-            if $sth->err();
-        my $ar = $sth->fetchrow_arrayref();
-        return ($this->{err} = "Error fetching last_insert_id row: " . $sth->err(),
-            undef)
-            if $sth->err();
-        $sale->{salId} = $ar->[0];
-
+        $sale->{salId} = $db->last_id;
+        return $this->{err} = $db->error if $db->error;
     }
 
     # Ticket updates
     foreach my $tic ($this->tickets) {
 
         ### TODO: Move this to the tickets object
-        my $sth
-            = $dbh->prepare(
+        my $err = $db->update(
             "UPDATE tickets "
             . "SET "
-            . "salId = " . $dbh->quote($tic->{sal}->{salId}) .q{,}
-            . "tixState = " . $dbh->quote($tic->{tixState}) . q{,}
+            . "salId = " . $db->quote($tic->{sal}->{salId}) .q{,}
+            . "tixState = " . $db->quote($tic->{tixState}) . q{,}
             . "tixHoldUntil = 0 "
-            . "WHERE tixId = " . $dbh->quote($tic->{tixId}) .q{;}
+            . "WHERE tixId = " . $db->quote($tic->{tixId}) .q{;}
             );
-        return $this->{err} = "SQL statement preparation error: " . $sth->err()
-            if $sth->err();
-        $sth->execute();
-        return $this->{err} = "SQL statement execution error: " . $sth->err()
-            if $sth->err();
+        return $this->{err} = $db->error if $db->error;
     }
 
     return $this->{err} = q{};
 }
 
+sub trnid {
+    my ($this, $val) = @_;
+    $this->{trnId} = $val if defined $val;
+    return $this->{trnId};
+}
 
 1;

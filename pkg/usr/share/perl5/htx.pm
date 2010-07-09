@@ -13,11 +13,11 @@ package htx;
   our @EXPORT = qw($CONFIG_FILE 
                    $HTX_NAME
                    $HTX_VERSION
-                   _c cent cents commify _d dollar dollars _nl);
+                   _c cent cents commify _d dol dollar dollars _nl);
 
 
   our $HTX_NAME    = "Hauntix Ticketing System";
-  our $HTX_VERSION = "v0.2";
+  our $HTX_VERSION = "v0.3";
   our $CONFIG_FILE = '/etc/htx/hauntix.conf';
 
 # Cleanup tags for named arg notation
@@ -75,7 +75,16 @@ sub commify {
     return $a;
 }
 
+# Returns a plain-formatted dollar string, given integer cents
+#  No currenty sign, no commas
+sub dol {
+    my $cents = shift;
+    my $str = sprintf('%4.2f', $cents / 100.0);
+    return $str;
+}
+
 # Returns a semi-formatted dollar string, given integer cents
+#  Includes currency sign ($) and commas every three digits.
 sub dollar {
     my $cents = shift;
     my $str = q{$} . commify(sprintf('%4.2f', $cents / 100.0));
@@ -84,6 +93,7 @@ sub dollar {
 }
 
 # Returns a formatted dollar string, given integer cents
+#  Includes currency sign ($), commas every three digits, fancy minus.
 sub dollars {
     my $cents = shift;
     my $str = q{$} . commify(sprintf('%4.2f', $cents / 100.0));

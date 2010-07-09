@@ -1,6 +1,13 @@
+hauntix (0.3) unstable; urgency=low
+
+  * Started timed ticket structure
+
+ -- Uncle Spook <15347500+spook@users.noreply.github.com>  Thu, 01 Jul 2010 13:35:14 -0600
+
 hauntix (0.2) unstable; urgency=low
 
   * First working debian kit.
+  * Started timed ticket structure
 
  -- Uncle Spook <15347500+spook@users.noreply.github.com>  Sun, 14 Jun 2010 13:03:13 -0600
 
