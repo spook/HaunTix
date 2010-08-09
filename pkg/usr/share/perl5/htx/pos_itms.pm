@@ -13,6 +13,7 @@ package htx::pos_itms;
 require Exporter;
 our @ISA    = qw(Exporter htx::frame);
 our @EXPORT = qw();
+use htx::pop_show;
 use htx::pos_style;
 
 my $FW            = 410;
@@ -172,22 +173,53 @@ sub process_item {
         $mw->bell();
         return 0;
     }
+    $qty = int($qty);   # Sometimes we get a leading zero; this cleans it
 
-    # Add this item to the transaction
+    # Get the item object reference
     if (!exists $htx->{items}->{$itmName}) {
         $nums->set_msg("No item <$itmName>");
         $mw->bell;
         return 0;
     }
     my $item = $htx->{items}->{$itmName};
+
+    # Timed ticketing?
+    if ($item->{itmIsTimed}) {
+        my $popup = htx::pop_show->new($mw, $htx)
+                                 ->fill(-shoClass => $item->{itmClass},
+                                        -qty      => $qty);
+        my $btn = $popup->show;
+        $item->{show} = $popup->selected_show;
+        return 0 if !$item->{show} && $btn eq "Cancel";
+
+        # If the show has a specific cost, use that cost
+        $item->{itmCost} = $item->{show}->{shoCost} || $item->{itmCost}
+            if $item->{show};
+    }
+    elsif ($item->{itmIsTicket}) {
+        # Non-timed ticket - use show #1 always
+        $item->{show} = htx::show->load(-htx => $htx,
+                                        -shoId => 1);
+        if ($item->{show}->error) {
+### TODO: Need better way to show this kind of error
+            $nums->set_msg("No show #1: " . $item->{show}->error);
+            $item->{show} = undef;
+            $mw->bell;
+            return 0;
+        }
+
+    }
+
+    # Add this item to the transaction
     if (my $err = $trn->add_item($item, $qty)) {
+### TODO: pop a dialog box for this error
         $nums->set_msg($err);
         $mw->bell;
         return 0;
     }
-
     # Update related display elements
     $nums->set_tot($trn->total() / 100.0);
+    $bill->selected(0); # clear selection if any
     $bill->update();
     $pays->lit();
 

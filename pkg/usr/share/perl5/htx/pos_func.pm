@@ -10,17 +10,14 @@ use Tk;
 use htx::frame;
 
 package htx::pos_func;
-require Exporter;
-our @ISA    = qw(Exporter htx::frame);
-our @EXPORT = qw();
-use htx;
-use htx::pos_style;
-use htx::transaction;
+  our @ISA    = qw(Exporter htx::frame);
+  use htx;
+  use htx::pop_xcel;
+  use htx::pos_style;
+  use htx::transaction;
 
-my $FW   = 660;
-my $FH   = 160;
-my $COLS = 4;
-my $ROWS = 6;
+  my $FW   = 660;
+  my $FH   = 160;
 
 #
 # Make a new functions button panel
@@ -127,30 +124,36 @@ sub fill {
 }
 
 sub dim_by_phase {
-    my $this = shift;
-    my $htx = $this->{htx};
-    my $trn = $htx->{trn};
+    my $this  = shift;
+    my $htx   = $this->{htx};
+    my $trn   = $htx->{trn};
+    my $bill  = $htx->{bill};
     my $phase = $trn->phase;
 
     if ($phase eq $TRN_PHASE_NEW) {
         $this->{"btn_cancel_sale"}->configure(-state => 'disabled');
         $this->{"btn_new_sale"}->configure(-state => 'disabled');
+        $this->{"btn_price_ovr"}->configure(-state => 'disabled');
     }
     elsif ($phase eq $TRN_PHASE_OPN) {
         $this->{"btn_cancel_sale"}->configure(-state => 'normal');
         $this->{"btn_new_sale"}->configure(-state => 'disabled');
+        $this->{"btn_price_ovr"}->configure(-state => $bill->{isel}? 'normal' : 'disabled');
     }
     elsif ($phase eq $TRN_PHASE_PAY) {
         $this->{"btn_cancel_sale"}->configure(-state => 'normal');
         $this->{"btn_new_sale"}->configure(-state => 'disabled');
+        $this->{"btn_price_ovr"}->configure(-state => 'disabled');
     }
     elsif ($phase eq $TRN_PHASE_XCL) {
         $this->{"btn_cancel_sale"}->configure(-state => 'disabled');
         $this->{"btn_new_sale"}->configure(-state => 'normal');
+        $this->{"btn_price_ovr"}->configure(-state => 'disabled');
     }
     elsif ($phase eq $TRN_PHASE_FIN) {
         $this->{"btn_cancel_sale"}->configure(-state => 'disabled');
         $this->{"btn_new_sale"}->configure(-state => 'normal');
+        $this->{"btn_price_ovr"}->configure(-state => 'disabled');
     }
 
     $this->{"btn_show_last_trn"}->configure(-state => $htx->{last_trn}? 'normal' : 'disabled');
@@ -161,10 +164,11 @@ sub dim_by_phase {
 sub do_cancel_sale {
     my $this = shift;
     my $htx = $this->{htx};
-    my $trn = $htx->{trn};
-    my $nums = $htx->{nums};
-    my $bill = $htx->{bill};
-    my $phase = $trn->phase;
+    my $mw = $htx->{mw};
+
+    my $popup = htx::pop_xcel->new($mw, $htx)->fill();
+    my $btn = $popup->show;
+    $this->do_new_sale;
 }
 
 sub do_new_sale {
@@ -184,12 +188,18 @@ sub do_new_sale {
     if ($phase ne $TRN_PHASE_FIN
      && $phase ne $TRN_PHASE_XCL
      && $phase ne $TRN_PHASE_NEW) {
-        ### TODO: run cancellation processing
+        $this->do_cancel_sale;
     }
 
     # Save the old transaction, start a new one
     $htx->{last_trn} = $trn;
-    $htx->{trn} = new htx::transaction($htx);
+    $htx->{trn} = htx::transaction->new(-htx => $htx);
+    if ($htx->{trn}->error) {
+        die "*** Transaction new() error: " . $htx->{trn}->error . "\n";
+    }
+    if (!$htx->{trn}->{trnId}) {
+        die "*** Zero transaction ID\n";
+    }
 
     # Refresh a few things
     $nums->set_amt(0);

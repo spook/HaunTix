@@ -9,106 +9,256 @@ use warnings;
 use FindBin;
 
 package htx::ticket;
-    require Exporter;
-    our @ISA    = qw(Exporter);
-    our @EXPORT = qw($TIX_STATE_IDLE
-        $TIX_STATE_HELD
-        $TIX_STATE_SOLD
-        $TIX_STATE_USED
-        $TIX_STATE_VOID
-    );
-    sub mkcode;
-    use htx;
-    use htx::pos_db;
-    use POSIX qw/strftime/;
+  use Date::Manip;
+  use htx;
+  use htx::pos_db;
+  use POSIX qw/strftime/;
+  use Term::Emit qw/:all/;
 
-# Ticket states
-# TODO:  Handle case of multi-event tickets
-our $TIX_STATE_IDLE = 'Idle';    # new, unused ticket
-our $TIX_STATE_HELD = 'Held';    # temporarily reserved
-our $TIX_STATE_SOLD = 'Sold';    # sold to a purchaser
-our $TIX_STATE_USED = 'Used';    # used/expired
-our $TIX_STATE_VOID = 'Void';    # voided/cancelled
+  require Exporter;
+  our @ISA    = qw(Exporter);
+  our @EXPORT = qw(
+    $TIX_STATE_IDLE
+    $TIX_STATE_HELD
+    $TIX_STATE_SOLD
+    $TIX_STATE_USED
+    $TIX_STATE_VOID
+    $TIX_POOL_BOOTH
+    $TIX_POOL_WEB
+  );
+
+  # Ticket states
+  # TODO:  Handle case of multi-event tickets
+  our $TIX_STATE_IDLE = 'Idle';    # new, unused, available ticket
+  our $TIX_STATE_HELD = 'Held';    # temporarily reserved
+  our $TIX_STATE_SOLD = 'Sold';    # sold to a purchaser
+  our $TIX_STATE_USED = 'Used';    # used/expired
+  our $TIX_STATE_VOID = 'Void';    # voided/cancelled
+
+  our $TIX_POOL_BOOTH = 'b';       # Tickets allocated to on-site ticket booth
+  our $TIX_POOL_WEB   = 'w';       # Tickets alloacted to web-site
+
+  our $ERR = q();                  # Error string for factory methods
+  my @COLS = qw/salId shoId tixCode tixPool tixState tixHoldUntil tixIsPreprinted tixNote/;
+  my $DEBUG = $ENV{'HTX_DEBUG'} || 0;
 
 #
-# A ticket
+# Creates a new ticket object and a new record in the database
+#   If a tixId is given, then we do not create the database record.
 #
 sub new {
-    my ($class, $htx) = @_;
+    emit __PACKAGE__ . "::new()" if $DEBUG;
+    my $class = shift;
+    my %cargs = _c(@_);
     my $this = {
-        htx   => $htx,
-        sal   => undef,
-        tixId    => 0,                  # Sequential unencoded ticket number
-        tixCode  => 0,                  # Encoded ticket number
-        tixName  => q{},                # Item name for this ticket
-        tixCost  => 0,                  # Cost in cents
-        tixState => $TIX_STATE_IDLE,    # State of this ticket
-        tixIsPreprinted => 0,           # Is this a preprinted ticket?
-        tixUsedWhen     => undef,       # When this ticket was used
-        tixUsedWhere    => q{},         # Location where this was used
+        err      => q{},
+        htx      => $cargs{htx},
+        sale     => $cargs{sale}     || undef,           # related sale object
+        show     => $cargs{show}     || undef,           # related show object
+        tixId    => $cargs{tixid}    || 0,               #int not null unique auto_increment primary key comment "Ticket ID",
+        salId    => $cargs{salid}    || 0,               #int comment "Related sale for this ticket",
+        shoId    => $cargs{shoid}    || 0,               #int comment "Related show for this ticket",
+        tixCode  => $cargs{tixcode}  || int(rand(10000)),#int comment "Entropy code",
+        tixPool  => $cargs{tixpool}  || q{},             #char(1) comment "To which pool is this ticket allocated? (web, booth, etc...)",
+        tixState => $cargs{tixstate} || $TIX_STATE_IDLE, #enum ("Idle", "Held", "Sold", "Used", "Void", "Swap") default "Idle" comment "State of this ticket",
+        tixHoldUntil    => $cargs{tixholduntil}    || 0, #timestamp default 0 comment "When does the hold expire?",
+        tixIsPreprinted => $cargs{tixispreprinted} || 0, #boolean default false comment "Is this a preprinted ticket?",
+        tixNote  => $cargs{tixnote}  || q{},             #varchar(255) comment "Special note associated with this ticket"
     };
     bless($this, $class);
+    return $this if $this->{tixId};
+
+    my $htx = $this->{htx};
+    my $db = $htx->{db};
+    my $sql = "INSERT INTO tickets SET "
+            . join(q{,}, map {"$_ = " . $db->quote($this->{$_})} @COLS)
+            . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    my $err = $db->insert($sql);
+    if ($db->error) {
+        $this->{err} = "Error creating new ticket record: " . $db->error;
+        emit_error {-reason => $this->{err}} if $DEBUG;
+        return $this;
+    }
+
+    # Get back the ticket ID
+    $this->{tixId} = $db->last_id;
+    $this->{err} = "Error getting ticket ID: " . $db->error if $db->error;
+    emit_error {-reason => $this->{err}} if $DEBUG && $this->{err};
     return $this;
 }
 
-# FACTORY METHOD: Create or find ticket(s) and place 'em on hold
-sub reserve_tickets {
-    my @tix = ();
-    my %cargs = _c(@_);
-    my $htx = $cargs{htx};
-    my $sal = $cargs{sale};
+# Class-wide method:
+#  Find any held tickets that are past their hold time, and release 'em
+sub release_expired_holds {
+    emit __PACKAGE__ . "::release_expired_holds()" if $DEBUG;
+    my $htx = shift;
+    my $db = $htx->{db};
 
-    for (1..($cargs{qty}||1)) {
-        my ($err,$tic) = create_and_hold($htx, $sal);
-        die "*** ticket failure: $err\n" if $err;       ### TODO: better way to handle this error
-        push @tix, $tic;
+    # Return them back to the pool
+    my $sql = "UPDATE tickets " . "SET "
+            . "tixState = "     . $db->quote($TIX_STATE_IDLE) . q{,}
+            . "salId = "        . $db->quote(undef) . q{,}
+            . "tixHoldUntil = " . $db->quote(undef)
+            . " WHERE tixstate = " . $db->quote($TIX_STATE_HELD)
+            . "   AND tixHoldUntil < NOW()"
+            . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    $db->update($sql);
+    if ($db->error) {
+        $ERR = "Error releasing expired holds on tickets: " . $db->error;
+        emit_error {-reason => $ERR} if $DEBUG;
+        return $ERR;
+    }
+    return $ERR = q{};
+}
+
+# Class-wide method:
+# Release all tickets associated with a sale line
+#  Returns the error string, does not set $ERR
+sub release_tickets {
+    emit __PACKAGE__ . "::release_tickets()" if $DEBUG;
+    my ($htx, $salId) = @_;
+    my $db = $htx->{db};
+    my $sql = "UPDATE tickets " . "SET "
+            . "tixState = "     . $db->quote($TIX_STATE_IDLE) . q{,}
+            . "salId = "        . $db->quote(undef) . q{,}
+            . "tixHoldUntil = " . $db->quote(undef)
+            . " WHERE salId = " . $db->quote($salId)
+            . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    $db->update($sql);
+    if ($db->error) {
+        $ERR = "Error releasing tickets: " . $db->error;
+        emit_error {-reason => $ERR} if $DEBUG;
+        return $ERR;
+    }
+    return $ERR = q{};
+}
+
+# FACTORY METHOD: Create or find ticket(s) and place 'em on hold
+# Returns an empty list if the whole chunk of tickets is not available.
+#   @tix = htx::ticket::reserve_tickets(-htx=>$htx, -shoId=>$shoId, -salId=>$salId);
+sub reserve_tickets {
+    emit __PACKAGE__ . "::reserve_tickets()" if $DEBUG;
+    my %cargs   = _c(@_);
+    my $htx     = $cargs{htx};       # Required - master context
+    my $show    = $cargs{show};      # Required
+    my $sale    = $cargs{sale};      # Required
+    my $qty     = $cargs{qty}     || 1; # Optional - number of tickets to reserve (to hold)
+    my $tixPool = $cargs{tixpool} || $TIX_POOL_BOOTH; # Optional - Which ticket pool can we pull from
+    $ERR = q{};
+    return () unless $qty > 0;
+
+    # First, release any expired holds, incase we need those tix
+    release_expired_holds($htx);
+
+    # Try to reserve tickets getting the amount we need.
+    #  Then select 'em back by salId, see if we got 'em all.
+    #  If not, unhold 'em, and return none.
+    #  Else return what we got back on select, after making 'ticket' objects of 'em
+    my $db = $htx->{db};
+    my $cfg = $htx->{cfg};
+    my $salId = $sale->{salId};
+    my $shoId = $show->{shoId};
+    my $hold_duration = $cfg->{pos}->{tix_hold_time} || "0 00:13:00";
+    my $sql = "UPDATE tickets SET "
+            . "tixState = " . $db->quote($TIX_STATE_HELD) . q{,}
+            . "salId = "    . $db->quote($salId) . q{,}
+            . "tixHoldUntil = ADDTIME(NOW()," . $db->quote($hold_duration) . ")"
+            . " WHERE tixState = " . $db->quote($TIX_STATE_IDLE)
+            . "   AND shoId = "    . $db->quote($shoId)
+            . "   AND tixPool = "  . $db->quote($tixPool)
+            . " LIMIT $qty"
+            . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    $db->update($sql);
+    if ($db->error) {
+        $ERR = "Error holding tickets: " . $db->error;
+        emit_error {-reason => $ERR} if $DEBUG;
+        return ();
+    }
+    $sql = "SELECT tixId,"
+         . join(q{,}, @COLS)
+         . "  FROM tickets"
+         . " WHERE salId = " . $db->quote($salId) . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    my $recs = $db->select($sql);
+    if ($db->error) {
+        $ERR = "Error finding held tickets: " . $db->error;
+        emit_error {-reason => $ERR} if $DEBUG;
+        return ();
+    }
+    if (@$recs < $qty) {
+        my $tmperr = "Unable to get the $qty requested tickets; "
+             . scalar(@$recs)
+             . " available";
+
+        # Return them back to the pool
+        my $relerr = release_tickets($htx, $salId);
+        $tmperr .= "\nand unable to return tickets to pool: " . $relerr
+            if $relerr;
+        $ERR = $tmperr;
+        emit_error {-reason => $ERR} if $DEBUG;
+        return ();
+    }
+
+    # Make ticket objects for each record
+    my @tix = ();
+    foreach my $rec (@$recs) {
+        push @tix, htx::ticket->new(-htx => $htx, 
+                                    -show => $show,
+                                    -sale => $sale,
+                                    %$rec);
     }
     return @tix;
 }
 
-#my @tix = htx::ticket::reserve_more_tickets(-htx => $htx,
-#                                            -sale => $item,
-#                                            -like => $sale,
-#                                            -qty => $qty);     # additional amount
-sub reserve_more_tickets {
-    ### TEMP:
-    reserve_tickets(@_);
+# Class-function: Mark held tickets as sold, by salId
+#   htx::ticket::mark_tickets_as_sold($htx, $salId);
+sub mark_tickets_as_sold {
+    emit __PACKAGE__ . "::mark_tickets_as_sold()" if $DEBUG;
+    my ($htx, $salId) = @_;
+    my $db = $htx->{db};
+    my $sql = "UPDATE tickets SET "
+            . "tixState = "        . $db->quote($TIX_STATE_SOLD) . q{,}
+            . "tixHoldUntil = "    . $db->quote(undef)
+            . " WHERE tixState = " . $db->quote($TIX_STATE_HELD)
+            . "   AND salId = "    . $db->quote($salId)
+            . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    $db->update($sql);
+    if ($db->error) {
+        $ERR = "Error marking tickets as sold: " . $db->error;
+        emit_error {-reason => $ERR} if $DEBUG;
+        return $ERR;
+    }
+    return $ERR = q{};
 }
 
-# FACTORY METHOD: Create a new ticket and place it on hold
-sub create_and_hold {
-    my ($htx, $sal) = @_;
-    my $db = $htx->{db};
+# Class function
+# Make the ticket number from the id and code.
+#  See untixno for the reverse.
+sub mktixno {
+    my ($id, $code) = @_;
+    return sprintf "%d%4.4d", $id, $code;
+}
 
-    # Create the ticket object
-    my $tic = new htx::ticket($htx);
-    $tic->{sal}      = $sal;
-    $tic->{tixState} = $TIX_STATE_HELD;
-    $tic->{tixCode}  = mkcode;
-
-    # Load it in the database
-    my $hold_duration = "0 00:13:00";   ### TODO: load from config
-    my $err = $db->insert("INSERT INTO tickets SET "
-            . "salId = "    . $db->quote($sal->{salId} || 0) . q{,}
-            . "trnId = "    . $db->quote($sal->{trnId} || 0) . q{,}
-            . "tixCode = "  . $db->quote($tic->{tixCode})    . q{,}
-            . "tixState = " . $db->quote($tic->{tixState})   . q{,}
-            . "tixHoldUntil = ADDTIME(NOW()," . $db->quote($hold_duration) . ");");
-    return ($tic->{err} = $db->error, undef) if $db->error;
-
-    # Get back the tixId
-    $tic->{tixId} = $db->last_id;
-    return ($tic->{err} = $db->error, undef) if $db->error;
-
-    # Return this new ticket object
-    return (q{}, $tic);
+# Class function
+# Get the ticket id and code from a ticket number.
+#  Returns (undef, undef) if invalid.
+#  See mktixno for the reverse.
+sub untixno {
+    my ($num) = @_;
+    return ($1, $2) if $num =~ m{^(\d+?)(\d{4})$};
+    return (undef, undef);
 }
 
 # Print this ticket
 sub print_ticket {
     my $this = shift;
-    my $htx = $this->{htx};
-    my $cfg = $htx->{cfg};
+    my $htx  = $this->{htx};
+    my $cfg  = $htx->{cfg};
 
     # Ticket printing enabled?
     my $enabled = $cfg->{pos}->{ticket_print_enabled};
@@ -117,24 +267,27 @@ sub print_ticket {
     # Split by formatter
     my $format = $cfg->{pos}->{ticket_print_format};
     if ($format eq "T055020") {
+
         # 5.5" x 2" stock
         $this->print_ticket_T055020();
     }
     else {
+
         # Default (receipt) format
         $this->print_ticket_default_format();
     }
 }
 
+# Use this format for Datamax ticket printers (real tickets)
 sub print_ticket_T055020 {
     ### TODO:  *** Restructure this to a format/driver model
     ### TODO: Error handling
 
-    my $this = shift;
-    my $htx = $this->{htx};
-    my $cfg = $htx->{cfg};
+    my $this    = shift;
+    my $htx     = $this->{htx};
+    my $cfg     = $htx->{cfg};
     my $enabled = $cfg->{pos}->{ticket_print_enabled};
-    my $queue = $cfg->{pos}->{ticket_print_queue};
+    my $queue   = $cfg->{pos}->{ticket_print_queue};
 
     # Load the appropriate driver
     my $drvnam = $cfg->{pos}->{ticket_print_driver} || "drv_dpl";
@@ -145,6 +298,7 @@ sub print_ticket_T055020 {
     $drv->queue($queue);
 
     # Get info
+    my $intro   = $cfg->{haunt}->{intro}   || q{};
     my $name    = $cfg->{haunt}->{name}    || 'Haunted House';
     my $desc    = $cfg->{haunt}->{desc}    || q{};
     my $slogan  = $cfg->{haunt}->{slogan}  || q{};
@@ -153,45 +307,63 @@ sub print_ticket_T055020 {
     my $addr0   = $cfg->{haunt}->{addr0}   || q{};
     my $addr1   = $cfg->{haunt}->{addr1}   || q{};
     my $addr2   = $cfg->{haunt}->{addr2}   || q{};
-    my $ticnum = encode($this->{tixId}, $this->{tixCode});
-    my $sale = $this->{sal}->{salName};
-    my $tclass = $sale =~ m/VIP/i?  "VIP" : "Reg";
+    my $rftype  = $cfg->{haunt}->{refund_type} || q{};
+    my $rfstmt  = $cfg->{haunt}->{refund_statement} || q{};
+    my $apolicy = $cfg->{haunt}->{arrival_policy}   || q{Please arrive 5 minutes early.};
+    my $ticnum  = sprintf '%10.10d', mktixno($this->{tixId}, $this->{tixCode});
+    my $sale    = $this->{sale};
+    my $show    = $this->{show};
+    my $salName = $sale->{salName};
+    my $tclass  = $show->{shoClass};
+
+    my $trnId = $sale->{trnId};
+    my $when1 = $sale->{salIsTimed}
+              ? UnixDate($show->{shoTime}, q{%a %d-%b-%Y %H:%M})
+              : "   General Admission";
+    $when1 =~ s/AM$/a/;
+    $when1 =~ s/PM$/p/;
+    my $when2 = $sale->{salIsTimed}
+              ? UnixDate($show->{shoTime}, q{%I:%M%p %a - %d %b})
+              : "General Admission";
+    $when2 =~ s/^0//g;
+    ###$when2 =~ s/\s0//g;
+    $when2 =~ s/AM/am/;
+    $when2 =~ s/PM/pm/;
 
     # Reset the printer
     $drv->reset;
 
     # Body
-    $drv->cmd("1X11" . "000" . "0510" . "0001" . "L195021"); # Black bar
+    $drv->cmd("1X11" . "000" . "0510" . "0001" . "L195021");    # Black bar
     $drv->cmd("1311000" . "0514" . "0050" . "Admit One $tclass");
-    $drv->cmd("1911A12" . "0485" . "0005" . "Sat 30-Oct-2010 10:30p");          ### TODO DATE or GA
-    $drv->cmd("1X11" . "000" . "0460" . "0001" . "L195021"); # Black bar
-    $drv->cmd("1311000" . "0463" . "0047" . "Non-Refundable");
+    $drv->cmd("1911A12" . "0485" . "0005" . $when1);
+    $drv->cmd("1X11" . "000" . "0460" . "0001" . "L195021");    # Black bar
+    $drv->cmd("1311000" . "0463" . "0047" . $rftype);
 
-    $drv->cmd("1111000" . "0452" . "0047" . "Hauntix v0.2 TID13470331");        ### TODO transaction id
+    $drv->cmd("1111000" . "0452" . "0047" . "HaunTix v$htx::HTX_VERSION TID$trnId");
 
-    $drv->cmd("2911A24" . "0430" . "0142" . $name);
-    $drv->cmd("2911A10" . "0413" . "0130" . $desc);
-    $drv->cmd("2911A18" . "0425" . "0100" . "10:30 Sat - Oct 30th");            ### TODO DATE or GA
-    $drv->cmd("2911A08" . "0393" . "0088" . "Please Arrive 15 Minutes Early.");
-    $drv->cmd("2911A10" . "0435" . "0065" . "Western Museum of Mining & Industry");
-    $drv->cmd("2911A10" . "0400" . "0050" . $addr0);
-    $drv->cmd("2911A12" . "0389" . "0033" . $website);
-    $drv->cmd("2911A12" . "0363" . "0017" . "Total Terror!");
-    $drv->cmd("2911A08" . "0421" . "0007" . "Ticket is Non-Refundable.  One-time use only.");
+    $drv->cmd("2911A08" . "0437" . "0170" . $intro);
+    $drv->cmd("2911A24" . "0430" . "0130" . $name);
+    $drv->cmd("2911A10" . "0413" . "0117" . $desc);
+    $drv->cmd("2911A18" . "0433" . "0085" . $when2);
+    $drv->cmd("2911A10" . "0413" . "0068" . $apolicy);
+    $drv->cmd("2911A10" . "0400" . "0043" . $addr0);
+    $drv->cmd("2911A12" . "0407" . "0025" . $website);
+    $drv->cmd("2911A08" . "0421" . "0007" . $rfstmt);
 
     $drv->cmd("1911A08" . "0177" . "0031" . "VIP - VIP - VIP - VIP - VIP")
         if $tclass eq 'VIP';
-    $drv->cmd("1e00047" . "0130" . "0013" . $ticnum);   # Barcode
-    $drv->cmd("1311000" . "0113" . "0043" . $ticnum);   # HRI
+    $drv->cmd("1e00047" . "0130" . "0025" . $ticnum);    # Barcode
+    $drv->cmd("1311000" . "0113" . "0050" . $ticnum);    # HRI
 
-    $drv->cmd("1X11" . "000" . "0100" . "0001" . "B188350007007"); # Box wid hgt thk-t/b thk-sides
+    $drv->cmd("1X11" . "000" . "0100" . "0001" . "B188350007007");    # Box wid hgt thk-t/b thk-sides
 
     # Stub
-    $drv->cmd("1X11" . "000" . "0074" . "0001" . "L190024");     # Black Bar L wid hgt
-    $drv->cmd("1911A12" . "0075" . "0005" . "Sat 30-Oct-2010 10:30p");          ### TODO DATE or GA
-    $drv->cmd("1e00030" . "0040" . "0013" . $ticnum);   # Barcode
-    $drv->cmd("1211000" . "0028" . "0059" . $ticnum);   # HRI
-    $drv->cmd("1X11" . "000" . "0003" . "0001" . "L195021");     # Black bar
+    $drv->cmd("1X11" . "000" . "0074" . "0001" . "L190024");    # Black Bar L wid hgt
+    $drv->cmd("1911A12" . "0075" . "0005" . $when1);
+    $drv->cmd("1e00030" . "0040" . "0025" . $ticnum);           # Barcode
+    $drv->cmd("1211000" . "0028" . "0070" . $ticnum);           # HRI
+    $drv->cmd("1X11" . "000" . "0003" . "0001" . "L195021");    # Black bar
     $drv->cmd("1311000" . "0007" . "0050" . "Admit One $tclass");
 
     # Page cut and submit
@@ -199,15 +371,16 @@ sub print_ticket_T055020 {
     $drv->submit;
 }
 
+# Use this format to print on a receipt printer, for example
 sub print_ticket_format_default {
-    my $this = shift;
-    my $htx = $this->{htx};
-    my $cfg = $htx->{cfg};
+    my $this    = shift;
+    my $htx     = $this->{htx};
+    my $cfg     = $htx->{cfg};
     my $enabled = $cfg->{pos}->{ticket_print_enabled};
-    my $queue = $cfg->{pos}->{ticket_print_queue};
+    my $queue   = $cfg->{pos}->{ticket_print_queue};
 
     # Load the appropriate driver
-    my $drvnam = $cfg->{pos}->{ticket_print_driver} || "drv_dpl";
+    my $drvnam = $cfg->{pos}->{ticket_print_driver} || "drv_epson_tm88";
     my $drvpth = "htx/$drvnam.pm";
     require $drvpth;
     my $drvmod = "htx::$drvnam";
@@ -220,30 +393,31 @@ sub print_ticket_format_default {
     # Ticket header
     $drv->say("      ADMIT ONE      ", 'rev,wide');
     $drv->say($this->{sal}->{salName}, 'wide,center');
-    $drv->say("  GENERAL ADMISSION  ", 'rev,wide');     ### TODO: date or GA
+    $drv->say("  GENERAL ADMISSION  ", 'rev,wide');      ### TODO: date or GA
     $drv->say("Non-Refundable",        'wide,center');
-    $drv->say(q{ }x42, 'rev');
+    $drv->say(q{ } x 42,               'rev');
 
     # Ticket midsection
-    my $name    = $cfg->{haunt}->{name}    || 'Haunted House';
-    my $slogan  = $cfg->{haunt}->{slogan}  || q{};
-    my $site    = $cfg->{haunt}->{site}    || q{};
-    my $addr1   = $cfg->{haunt}->{addr1}   || q{};
-    my $addr2   = $cfg->{haunt}->{addr2}   || q{};
+    my $name   = $cfg->{haunt}->{name}   || 'Haunted House';
+    my $slogan = $cfg->{haunt}->{slogan} || q{};
+    my $site   = $cfg->{haunt}->{site}   || q{};
+    my $addr1  = $cfg->{haunt}->{addr1}  || q{};
+    my $addr2  = $cfg->{haunt}->{addr2}  || q{};
     $drv->say(_nl($name),   'tall,wide,center');
     $drv->say(_nl($slogan), 'wide,tiny,bold,center') if $slogan;
     $drv->say(_nl($site),   'center') if $site;
     $drv->say(_nl($addr1),  'center') if $addr1;
     $drv->say(_nl($addr2),  'center') if $addr2;
 
-    my $ticnum = encode($this->{tixId}, $this->{tixCode});
+    my $ticnum = mktixno($this->{tixId}, $this->{tixCode});
     $drv->say($this->{sal}->{salName}, 'tall,wide,center');
-    $drv->say("#$ticnum", 'wide,center');
-    my $bc12 = sprintf("%12.12d",$ticnum);
-    my $date = strftime("%a %d-%b-%Y %H:%M:%S %Z", localtime(time()));  # TODO: Use transaction date
-    $drv->say($date,'tiny,center');
+    $drv->say("#$ticnum",              'wide,center');
+    my $bc12 = sprintf("%12.12d", $ticnum);
+    my $date = strftime("%a %d-%b-%Y %H:%M:%S %Z", localtime(time()))
+        ;    # TODO: Use transaction date
+    $drv->say($date, 'tiny,center');
     $drv->barcode($bc12, 'center');
-    $drv->say(q{ }x42, 'rev');
+    $drv->say(q{ } x 42, 'rev');
 
     # Tearoff line
     $drv->say;
@@ -255,92 +429,11 @@ sub print_ticket_format_default {
     $drv->say(_nl($name),              'wide,center');
     $drv->say($this->{sal}->{salName}, 'wide,center');
     $drv->barcode($bc12, 'center');
-    $drv->say(q{ }x42, 'rev');
+    $drv->say(q{ } x 42, 'rev');
 
     # Page cut and submit
     $drv->feed_and_cut;
     $drv->submit;
-}
-
-# Compute a check digit using the credit card method
-sub check_digit {
-    my $x = int(shift);
-    my $k = 0;
-    my $n = 0;
-    foreach my $d (split(//, reverse $x)) {
-        if (++$n & 1) {
-            $d *= 2;
-            $d -= 9 if $d > 9;
-        }
-        $k += $d;
-    }
-    return (10 - ($k % 10)) % 10;
-}
-
-# Ticket number to ticket id
-#   Checks the code and returns the ticket number.
-#   Returns undef if a bad check-digit.
-sub decode {
-    my $n = shift;
-    return undef if length($n) < 4;
-    my $k = substr($n, -1, 1);
-    my $c = substr($n, -3, 2);
-    my $i = substr($n, 0,  length($n) - 3);
-    return undef if $k != check_digit("$i$c");
-    return $i;
-}
-
-# Ticket id (and code) to ticket number
-#   We include two digits of randomness in every ticket number
-#   to reduce the probability of guessing a code.
-#   Then we use a check digit as a quick verification.
-#     number = id + two-random-code-digits + check-digit
-sub encode {
-    my $i = int(shift);            # trims leading zeroes
-    my $c = shift || mkcode;       # note - "00" is true
-    my $k = check_digit("$i$c");
-    return $i . $c . $k;
-}
-
-# Make a random ticket code
-sub mkcode {
-    return sprintf("%2.2d", int(rand(100)));
-}
-
-# This is "Robert Jenkins' 32 bit integer hash function"
-#   http://www.concentric.net/~Ttwang/tech/inthash.htm
-sub hash {
-    my $a = shift;
-    $a = ($a + 0x7ed55d16) + ($a << 12);
-    $a = ($a ^ 0xc761c23c) ^ ($a >> 19);
-    $a = ($a + 0x165667b1) + ($a << 5);
-    $a = ($a + 0xd3a2646c) ^ ($a << 9);
-    $a = ($a + 0xfd7046c5) + ($a << 3);
-    $a = ($a ^ 0xb55a4f09) ^ ($a >> 16);
-    return $a & 0xffffffff;
-}
-
-# Release a held, but unused ticket back to the pool
-sub release {
-    my $this = shift;
-
-    # check state - must be held
-}
-
-# Reserve a ticket in the database
-sub reserve {
-    my $this = shift;
-
-    # TODO
-}
-
-# Allocate/Reserve/Create a chunk of tickets.
-#   For example, 7 tix all for the 8pm show.
-#  THIS IS A CONSTRUCTOR - Not a member function!
-#  It returns a list of ticket objects.
-sub allocate_chunk {
-    my ($qty, $opts) = @_
-        ### TODO
 }
 
 1;

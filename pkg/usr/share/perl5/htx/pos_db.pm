@@ -7,16 +7,15 @@
 
 use strict;
 use warnings;
-use Tk;
 use htx::db;
 
 package htx::pos_db;
-require Exporter;
-our @ISA    = qw(Exporter);
-our @EXPORT = qw(connect_db load_items save_transaction);
+  require Exporter;
+  our @ISA    = qw(Exporter);
+  our @EXPORT = qw(connect_db load_items save_transaction);
 
 #
-# Connect to our database
+# Connect to our database and set it up
 #
 sub connect_db {
     my $htx = shift;
@@ -25,6 +24,9 @@ sub connect_db {
     my $err = $db->error;
     die "*** $err\n" if $err;
     $htx->{db} = $db;
+
+    $err = $db->setup;
+    die "*** $err\n" if $err;
 }
 
 #
@@ -35,15 +37,17 @@ sub load_items {
     my $db = $htx->{db};
 
     # Products
-    my $products = $db->select("SELECT prdName,prdCost,prdIsTaxable,prdIsTicket,prdScreenPosition FROM products;");
+    my $products = $db->select("SELECT prdName,prdCost,prdIsTaxable,prdIsTicket,prdIsTimed,prdScreenPosition,prdClass FROM products;");
     return $db->error if $db->error;
     foreach my $p (@$products) {
         $htx->{items}->{$p->{prdName}} = {
             itmName           => $p->{prdName},
             itmCost           => $p->{prdCost},
+            itmClass          => $p->{prdClass},
             itmScreenPosition => $p->{prdScreenPosition},
             itmIsTaxable      => $p->{prdIsTaxable},
             itmIsTicket       => $p->{prdIsTicket},
+            itmIsTimed        => $p->{prdIsTimed},
             itmType           => "prd"
         };
     }
@@ -67,12 +71,13 @@ sub load_items {
     }
 
     # Discounts
-    my $discounts = $db->select("SELECT dscName,dscAmount,dscScreenPosition FROM discounts;");
+    my $discounts = $db->select("SELECT dscName,dscAmount,dscScreenPosition,dscClass FROM discounts;");
     return $db->error if $db->error;
     foreach my $d (@$discounts) {
         $htx->{items}->{$d->{dscName}} = {
             itmName           => $d->{dscName},
             itmCost           => -$d->{dscAmount},
+            itmClass          => $d->{dscClass},
             itmScreenPosition => $d->{dscScreenPosition},
             itmType           => "dsc"
         };

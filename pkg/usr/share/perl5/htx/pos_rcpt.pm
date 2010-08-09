@@ -8,28 +8,21 @@ use strict;
 use warnings;
 
 package htx::pos_rcpt;
-  require Exporter;
-  our @ISA    = qw(Exporter);
-  our @EXPORT = qw();
+  use Date::Manip;
   use htx;
   use htx::transaction;
   use POSIX qw(strftime);
 
-
-my $COLOR_TXT_NOP = "black";      # Ordinary text
-my $COLOR_TXT_PRD = "#008000";    # Product text (green-ish)
-my $COLOR_TXT_TAX = "#806000";    # Taxable Product text (gold-ish)
-my $COLOR_TXT_UPG = "#000080";    # Upgrade text (blue-ish)
-my $COLOR_TXT_DSC = "#800000";    # Discount text (red-ish)
 
 #
 # Make a new receipt object
 #
 sub new {
     my ($class, $htx, $trn) = @_;
-    my $this = {htx => $htx,
-                trn => $trn,
-                err => q{},
+    my $this = {htx       => $htx,
+                trn       => $trn,
+                err       => q{},
+                pickuptix => 0,
                };
 
     # Load the appropriate driver
@@ -152,9 +145,11 @@ sub print_sales {
     my $trn  = $htx->{trn};
 
     # Show ticket products first
+    $this->{pickuptix} = 0;
     foreach my $sale ($trn->sales()) {
         next unless $sale->{salType} eq 'prd';
         next unless $sale->{salIsTicket};
+        $this->{pickuptix}++ if !$sale->{show};
         $this->print_sale_line($sale);
     }
 
@@ -191,11 +186,28 @@ sub print_sale_line {
     # One-line format
     my $qty   = $sale->{salQuantity};
     my $nam   = substr($sale->{salName}, 0, 18);
-    my $per   = dollar($sale->{salCost});
-    my $tot   = dollar($sale->{salCost} * $sale->{salQuantity});
+    my $per   = dollar($sale->{salPaid});
+    my $tot   = dollar($sale->{salPaid} * $sale->{salQuantity});
     my $istax = $sale->{salIsTaxable} ? q{ T} : q{  };
     $drv->say(sprintf('%3d %-18s %7s %9s%2s', $qty, $nam, $per, $tot, $istax),
               'right');
+
+    # Price override line
+    if ($sale->{salCost} != $sale->{salPaid}) {
+        my $ovr = "       Price Override: Was " . dollar($sale->{salCost}) . " each";
+        $drv->say($ovr,'tiny,bold')
+    }
+
+    # Showtime line if needed
+    if ($sale->{salIsTimed}) {
+        my $show_info = "       FlexTix: Choose Showtime Later";
+        if ($sale->{show}) {
+            my $time = UnixDate($sale->{show}->{shoTime}, q{%I:%M%p %a %d %b %Y});
+            $time =~ s/^0//;
+            $show_info = "       Showtime: $time";
+        }
+        $drv->say($show_info,'tiny')
+    }
 }
 
 sub print_totals {
@@ -250,14 +262,14 @@ sub print_payments {
     }
 
     # CC
-    foreach my $chg ($this->charges) {
+    foreach my $chg ($trn->charges) {
 	next if $chg->rcode ne "000";
         # Masked CC and amount
         my $ccmasked = $chg->{chgMaskedAcctNum};
         $drv->say(sprintf('%s %s CC %10s  ',
                           $chg->{chgMaskedAcctNum},
                           $chg->{chgType},
-                          dollar($chg->amount_charged), 'right'));
+                          dollar($chg->amount_charged)), 'right');
         # Approval Code, Batch#, Gateway Processor's Trans ID
         $drv->put(sprintf("APV%6s B%6s TC%12s", 
 			  $chg->acode, 
@@ -286,6 +298,7 @@ sub print_footer {
     my $cfg  = $htx->{cfg};
     my $trn  = $htx->{trn};
     my $sig  = $cfg->{haunt}->{sig} || q{Thank you!};
+    my $website = $cfg->{haunt}->{website} || q{};
 
     # Summary line
     my $prdcount = $trn->{prdcount};    ### TODO: accessors
@@ -314,6 +327,26 @@ sub print_footer {
     $drv->say(_nl($sig), 'center');
     $drv->say("THIS IS YOUR RECEIPT", 'wide,center');
     $drv->say("$HTX_NAME $HTX_VERSION", 'tiny,center');
+
+    # Pickup Code?
+    if ($this->{pickuptix}) {
+        $drv->say;
+        $drv->say;
+        $drv->say(q{-} x 40, 'center');
+        $drv->say;
+        $drv->say;
+        $drv->say("You have purchased one or more FlexTix", 'center');
+        $drv->say("for later printing at home via our web", 'center');
+        $drv->say("site $website", 'center');
+        $drv->say("To do this, you need this code:", 'center');
+        $drv->say;
+        my $pcode = $trn->fmtpickup();
+        $drv->say("Pickup Code", 'wide,center');
+        $drv->say($pcode, 'wide,tall,center');
+        $drv->say;
+        $drv->say("Protect this code; treat it like cash!", 'center');
+        $drv->say;
+    }
 
     # Page cut
     $drv->feed_and_cut;

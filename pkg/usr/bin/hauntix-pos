@@ -19,7 +19,10 @@ use htx::pos_nums;
 use htx::pos_pays;
 use htx::pos_style;
 use htx::transaction;
+my $DEBUG = $ENV{'HTX-DEBUG'} || 0;
 
+# Good random seed
+srand (time ^ $$ ^ unpack "%L*", `ps axww | gzip -f`);
 
 # Globals & config
 my $htx = {};    ### TODO: Make this an htx object
@@ -31,7 +34,9 @@ load_items($htx);
 
 # Open the first transaction
 $htx->{last_trn} = undef;
-$htx->{trn} = new htx::transaction($htx);
+$htx->{trn} = htx::transaction->new(-htx => $htx);
+die "*** Unable to create initial transaction: " . $htx->{trn}->error . "\n"
+    if $htx->{trn}->error;
 
 # Setup and show the GUI
 layout_screen($htx);

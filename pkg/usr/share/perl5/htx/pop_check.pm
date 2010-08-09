@@ -16,8 +16,7 @@ use htx::frame;
 
 package htx::pop_check;
   require Exporter;
-  our @ISA    = qw(Exporter Tk::DialogBox);
-  our @EXPORT = qw();
+  our @ISA    = qw(Tk::DialogBox);
   use htx;
   use htx::pos_style;
   use htx::transaction;
@@ -226,3 +225,5 @@ sub test_fields {
     $this->Subwidget("B_Full Amount")->configure(-state => 'normal');
     return 1;
 }
+
+1;

@@ -128,14 +128,14 @@ __END__
 
 =head1 NAME
 
-ccproc - Simple interface to credit card processing
+htx-ccproc - Simple interface to credit card processing
 
 =head1 SYNOPSIS
 
- ccproc [options] charge amount
- ccproc [options] refund amount
- ccproc [options] inquire batchnum
- ccproc [options] settle
+ htx-ccproc [options] charge amount
+ htx-ccproc [options] refund amount
+ htx-ccproc [options] inquire batchnum
+ htx-ccproc [options] settle
 
  Options:
   -h    --help              Usage summary
@@ -145,23 +145,8 @@ ccproc - Simple interface to credit card processing
   -e    --expires           Expiration date (YYMM)
   -t    --track             Track data from swipe
 
-=head1 OPTIONS
-
-=over 8
-
-=item B<-help>
-
-Print a brief help message and exit.
-
-=item B<-man>
-
-Prints the manual page and exits.
-
-=back
-
 =head1 DESCRIPTION
 
-B<This program> will read the given input file(s) and do something
-useful with the contents thereof.
+Command line interface to the credit card processing gateway.
 
 =cut

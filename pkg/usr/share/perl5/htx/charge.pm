@@ -8,11 +8,14 @@ use strict;
 use warnings;
 
 package htx::charge;
-use htx;
-use htx::db;
-use Digest::MD5 qw/md5_hex/;
+  use htx;
+  use htx::db;
+  use Digest::MD5 qw/md5_hex/;
+  use Term::Emit qw/:all/;
+  my $DEBUG = $ENV{'HTX_DEBUG'} || 0;
 
 sub new {
+    emit __PACKAGE__ . "::new()" if $DEBUG;
     my ($class, $htx) = @_;
     my $this = {
         htx          => $htx,
@@ -72,15 +75,15 @@ sub acode {
 # Get-only (not set) the amount that was actually charged (in cents)
 sub amount_charged {
     my ($this) = @_;
-    return cent($this->{chgAmount});
+    return $this->{chgAmount};
 }
 
 # Set/get the amount to be charged (in cents)
 sub amount_requested {
     my ($this, $amt) = @_;
-    $this->{chgRequestAmount} = dol($amt)
+    $this->{chgRequestAmount} = $amt
         if defined $amt;
-    return cent($this->{chgRequestAmount});
+    return $this->{chgRequestAmount};
 }
 
 # Set/get the CCV code
@@ -120,7 +123,7 @@ sub expdate {
     return $this->{expdate};
 }
 
-# Parse test response from CC processor
+# Parse text response from CC processor
 sub parse_proc {
     my ($this, $text) = @_;
     foreach my $k (qw/
@@ -136,9 +139,13 @@ sub parse_proc {
         ProcessorResponse
         ResponseCode
         ResponseDescription
-        TransactionID
-        / ) {
+        TransactionID /
+        ) {
         $this->{"chg$k"} = $text =~ m/^\s*$k\s+=>\s+(.+)\s*$/im ? $1 : q{};
+        if ($k =~ m{Amount$}i) {
+            # Processor uses float dollars.  Use cents for internal storage.
+            $this->{"chg$k"} = cent($this->{"chg$k"});
+        }
     }
 }
 
@@ -154,6 +161,7 @@ sub rdesc {
 
 # Write the record to the database; returns error string.
 sub save {
+    emit __PACKAGE__ . "::save()" if $DEBUG;
     my $this = shift;
     my $db = $this->{htx}->{db};
     my $sql = "INSERT INTO charges SET "
@@ -174,9 +182,12 @@ sub save {
         }
     }
     $sql .= q{;};
+    emit_text "SQL = $sql" if $DEBUG;
     my $err = $db->insert($sql);
+    emit_error {-reason => $db->error} if $DEBUG && $db->error;
     return $this->{err} = $db->error if $db->error;
     $this->{chgId} = $db->last_id;
+    emit_error {-reason => $db->error} if $DEBUG && $db->error;
     return $this->{err} = $db->error if $db->error;
     return $this->{err} = q{};
 }
@@ -200,5 +211,13 @@ sub trnid {
     $this->{trnId} = $val if defined $val;
     return $this->{trnId};
 }
+
+# Get/set the type (Charge, Refund, ...)
+sub type {
+    my ($this, $val) = @_;
+    $this->{chgType} = $val if defined $val;
+    return $this->{chgType};
+}
+
 
 1;

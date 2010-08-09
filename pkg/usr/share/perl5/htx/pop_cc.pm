@@ -403,6 +403,7 @@ sub set_max {
     return $this->{max_amount};
 }
 
+# Display this popup
 sub show {
     my ($this, $amt, $info) = @_;
     if (defined $amt) {
@@ -470,3 +471,5 @@ sub test_fields {
     $this->Subwidget("B_Full Amount")->configure(-state => 'normal');
     return 1;
 }
+
+1;

@@ -17,8 +17,11 @@ package htx;
 
 
   our $HTX_NAME    = "Hauntix Ticketing System";
-  our $HTX_VERSION = "v0.3";
-  our $CONFIG_FILE = '/etc/htx/hauntix.conf';
+  our $HTX_VERSION = "v0.4";
+  ### TODO: This below is a mess - do it a better way!
+  our $CONFIG_FILE = -r '/etc/htx/hauntix.conf'? '/etc/htx/hauntix.conf'
+                   : -r ($ENV{DOCUMENT_ROOT}||q{}) . q{/../etc/htx/hauntix.conf}? $ENV{DOCUMENT_ROOT} . q{/../etc/htx/hauntix.conf}
+                   : $ENV{HOME} . q{/etc/htx/hauntix.conf};
 
 # Cleanup tags for named arg notation
 sub _c {
@@ -63,7 +66,7 @@ sub cents {
     $fdol = -$fdol if $neg;
 
     $fdol ||= 0;
-    return int($fdol*100);
+    return cent($fdol);
 }
 
 # Put commas every three digits, watching for decimal point too

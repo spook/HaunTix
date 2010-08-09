@@ -1,6 +1,6 @@
-drop database Hauntix;
-create database Hauntix;
-use Hauntix;
+drop database hauntix;
+create database hauntix;
+use hauntix;
 
 # Configuration data:  name-value pairs
 create table config (
@@ -12,7 +12,7 @@ create table config (
 create table products (
     prdId int not null unique auto_increment primary key,
     prdName varchar(32) not null unique comment "Name of the product",
-    prdCost int not null default 100 comment "Product's cost in cents",
+    prdCost int not null default 100 comment "Product cost in cents",
     prdScreenPosition int unique null comment "Display position on POS screen;null=no-show",
     prdIsTaxable boolean default false comment "Taxable item?",
     prdIsTicket boolean default false comment "Issues a ticket?",
@@ -25,7 +25,7 @@ create table upgrades (
     upgName varchar(32) not null unique comment "Name of this upgrade",
     upgFromPrdId int not null comment "ID of old product being upgraded",
     upgToPrdId int not null comment "ID of new product resulting from this upgrade",
-    upgCost int null comment "Cost of upgrade; if Null is diff in old vs new prdCost's",
+    upgCost int null comment "Cost of upgrade; if Null is diff in old vs new prdCost",
     upgScreenPosition int unique null comment "Display position on POS screen"
     );
 
@@ -40,55 +40,20 @@ create table discounts (
     dscScreenPosition int unique null comment "Display position on POS screen"
     );
 
-# Records items sold as part of a transaction
-create table sales (
-    trnId int comment "Transaction ID in transactions table",
-    salId int not null unique auto_increment primary key comment "ID for this record",
-    salName varchar(32) not null comment "Item name - product, discount, or upgrade",
-    salQuantity int not null default 1 comment "Number of this product sold at this price",
-    salCost int not null comment "cost per-item, units: cents",
-    salIsTaxable boolean comment "item is taxed?",
-    salPickupCount int default 0 comment "Count of pickups done on this item"
-    );
-
-# Defines shows, shwo time, prices, etc
-create table shows (
-    shoId int not null unique auto_increment primary key,
-    shoTime timestamp default 0,
-    shoEntryWindow time default "0:20:00" comment "Allowed time from start of show, before sales stop",
-    shoClass varchar(8) comment "Class of show: REG, VIP, etc",
-    shoCost int not null default 0 comment "unit: cents; Normal cost of this class of show on this date & time",
-    shoCap int comment "Capacity (max number of tix)",
-    shoWebCap int comment "Tix count alloted for web sales - dynamic"
-    );
-
-# Represents tickets
-create table tickets (
-    trnId int comment "Transaction ID in transactions table",
-    salId int comment "Related sale ID for this ticket",
-    tixId int not null unique auto_increment primary key comment "Ticket ID",
-    tixCode char(2) comment "Unique pairing code for ticket id",
-    tixClass varchar(8) comment "Ticket class: Reg, VIP, etc",
-    tixState enum ("Idle", "Held", "Sold", "Used", "Void", "Swap") default "Idle" comment "State of this ticket",
-    tixShowTime timestamp default 0 comment "Showtime for this ticket, 0 if not a timed ticket (gen admission)",
-    tixHoldUntil timestamp default 0 comment "When does the hold expire?",
-    tixIsPreprinted boolean default false comment "Is this a preprinted ticket?",
-    tixUsedWhen timestamp default 0 comment "When this ticket was used",
-    tixUsedWhere varchar(16) comment "Location where this was used",
-    tixNote varchar(255) comment "Special note associated with this ticket"
-    );
-
 # Transactions: sales plus payment and tax info
 create table transactions (
     trnId int not null primary key auto_increment,
     trnTimestamp timestamp default now(),
-    trnStatus char(1) comment "Disposition phase: new, open, pay, final or x-cancelled",
-    trnUser varchar(32) comment "who did this transaction",
+    trnPhase char(1) comment "Disposition phase: new, open, pay, final or x-cancelled",
+    trnUser varchar(32) comment "cashier who did this transaction",
+    trnMod varchar(32) comment "manager on duty",
+    trnStation char(1) comment "Station ID",
     trnCashAmount int not null default 0 comment "Cash amount, unit:cents",
     trnCheckAmount int not null default 0 comment "Check amount, unit:cents",
     trnCheckInfo varchar(24) comment "Check holder name and check number or other info",
-    trnTaxAmount int not null default 0 comment "Sales tax paid on the transaction",
-    trnPickupCode int null unique comment "Pickup code for the items in this transaction",
+    trnTaxAmount int not null default 0 comment "Sales tax paid on the transaction, units:cents",
+    trnTaxRate decimal(7,6) default 0 comment "Tax rate in effect, 0.074000 = 7.4%",
+    trnPickupCode int unsigned null comment "Pickup code for the items in this transaction",
     trnNote varchar(255) comment "Special note associated with this transaction"
     );
 
@@ -115,16 +80,61 @@ create table charges (
     chgComment varchar(255)
     );
 
+# Records items sold as part of a transaction
+create table sales (
+    trnId int comment "Transaction ID in transactions table",
+    salId int not null unique auto_increment primary key comment "ID for this record",
+    salType char(3) comment "type code: prd, dsc, upg, ...",
+    salName varchar(32) not null comment "Item name - product, discount, or upgrade",
+    salQuantity int not null default 1 comment "Number of this product sold at this price",
+    salCost int not null comment "cost per-item, units: cents",
+    salPaid int not null comment "actual amt paid per-item, after discounts, unit: cents",
+    salIsTaxable boolean comment "item is taxed?",
+    salIsTicket boolean comment "is the item a ticket?",
+    salIsTimed boolean default false comment "is this for a timed event?",
+    salPickupCount int default 0 comment "Count of pickups done on this item"
+    );
+
+# Represents tickets
+create table tickets (
+    tixId int not null unique auto_increment primary key comment "Ticket ID",
+    salId int comment "Related sale for this ticket",
+    shoId int comment "Related show for this ticket",
+    tixCode int comment "Entropy code",
+    tixPool char(1) comment "To which pool is this ticket allocated? (web, booth, etc...)",
+    tixState enum ("Idle", "Held", "Sold", "Used", "Void", "Swap") default "Idle" comment "State of this ticket",
+    tixHoldUntil timestamp default 0 comment "When does the hold expire?",
+    tixIsPreprinted boolean default false comment "Is this a preprinted ticket?",
+    tixNote varchar(255) comment "Special note associated with this ticket"
+    );
+
+# Defines shows, show time, prices, etc
+create table shows (
+    shoId int not null unique auto_increment primary key,
+    shoTime timestamp default 0 comment "When show starts",
+    shoSellUntil time default "0:20:00" comment "Allowed duration past start of show, before sales close",
+    shoClass varchar(8) comment "Class of show: REG, VIP, etc",
+    shoCost int not null default 0 comment "unit: cents; Normal cost of this class of show on this date & time",
+    shoCapBoo int comment "Capacity (number of tix) allotted to Ticket Booth",
+    shoCapWeb int comment "Capacity (number of tix) allotted to Web Sales",
+    shoName varchar(32) comment "Name of this show"
+    );
+
 # Attempted event entry records - when a customer is scanned into the event
 create table scans (
     scnTimestamp timestamp default now(),
-    scnCode varchar(16) not null comment "Scanned ticket number - may NOT be a valid ticket so not an fk",
+    scnNumber varchar(16) not null comment "Scanned ticket number - may NOT be a valid ticket so not an fk",
     scnResult enum ("Allowed", "Denied", "ForceAllow", "ForceDeny"),
     usrId int not null comment "User agent who did the scan"
     );
 
+# Configs these should be in the server config file!
+ALTER TABLE transactions AUTO_INCREMENT = 4700; # Pick something!
+#SET GLOBAL server_id=3;                 # Use station number where the server is at
+#SET GLOBAL auto_increment_increment=7;  # Must be at least the number of stations, and then some
+#SET GLOBAL auto_increment_offset=3;     # Use station number
 
 # Initial setup
 drop user 'hauntix'@'localhost';
 create user 'hauntix'@'localhost' identified by "some.password.goes.here";
-grant all on Hauntix.* to 'hauntix'@'localhost';
+grant all on hauntix.* to 'hauntix'@'localhost';

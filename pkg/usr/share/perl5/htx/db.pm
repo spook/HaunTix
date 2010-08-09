@@ -18,7 +18,7 @@ sub new {
 
 sub connect {
     my ($this, $loc) = @_;
-    $this->{loc} = $loc;
+    $this->{loc} = $loc;    # {loc} is the $cfg->{db} subkey
     $this->{err} = q{};
 
     my $driver = $loc->{drvr} || "mysql";
@@ -27,9 +27,10 @@ sub connect {
     my $port   = $loc->{port} || 3306;
     my $user   = $loc->{user} || "hauntix";
     my $pass   = $loc->{pass} || "Scary!";
-    my $dsn = "dbi:$driver:database=$db;host=$host;port=$port";
+    $this->{dsn} = "dbi:$driver:database=$db;host=$host;port=$port";
+
     $this->{dbh} = DBI->connect(
-        $dsn, $user, $pass,
+        $this->{dsn}, $user, $pass,
         {   RaiseError => 0,
             PrintError => 0,
             AutoCommit => 1,
@@ -134,6 +135,27 @@ sub select {
         return undef;
     }
     return $rows;
+}
+
+# Setup the session - call after connecting
+sub setup {
+    my $this   = shift;
+    my $dbvars = $this->{loc};    # {loc} is the $cfg->{db} subkey
+    my $dbh    = $this->{dbh};
+    foreach my $k (qw/auto_increment_increment
+                      auto_increment_offset/) {
+        next if !exists $dbvars->{$k};
+        my $v = $dbvars->{$k};
+        my $stmt = "SET $k=$v;";
+        my $sth = $dbh->prepare($stmt);
+        if (!$sth) {
+            return $this->{err} = "SQL setup statement preparation error: " . $sth->errstr();
+        }
+        if (!defined $sth->execute()) {
+            return $this->{err} = "SQL setup statement execution error: " . $sth->errstr();
+        }
+    }
+    return $this->{err} = q{};
 }
 
 sub update {

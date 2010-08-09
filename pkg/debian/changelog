@@ -1,6 +1,17 @@
+hauntix (0.4) unstable; urgency=low
+
+  * Changing to pre-loaded ticket model, from create-on-demand model.
+
+ -- Uncle Spook <15347500+spook@users.noreply.github.com>  Fri, 09 Jul 2010 21:14:28 -0600
+
+
 hauntix (0.3) unstable; urgency=low
 
   * Started timed ticket structure
+  * Added sale item select & delete
+  * Support for multiple cc charges per transaction
+  * Support for datamax ticket printers
+  * Numerous little improvements
 
  -- Uncle Spook <15347500+spook@users.noreply.github.com>  Thu, 01 Jul 2010 13:35:14 -0600
 

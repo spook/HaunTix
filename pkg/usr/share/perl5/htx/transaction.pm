@@ -6,68 +6,101 @@
 
 use strict;
 use warnings;
-use FindBin;
 
 package htx::transaction;
-    use htx::pos_db;
-    use htx::pos_rcpt;
-    use htx::ticket;
-    use POSIX qw/strftime/;
-    require Exporter;
-    our @ISA    = qw(Exporter);
-    our @EXPORT = qw($TRN_PHASE_NEW
-                     $TRN_PHASE_OPN
-                     $TRN_PHASE_PAY
-                     $TRN_PHASE_XCL
-                     $TRN_PHASE_FIN);
+  use htx;
+  use htx::pos_db;
+  use htx::pos_rcpt;
+  use htx::sale;
+  use htx::ticket;
+  use POSIX qw/strftime/;
+  use Term::Emit qw/:all/;
+
+  require Exporter;
+  our @ISA    = qw(Exporter);
+  our @EXPORT = qw(fmtpickup
+                   $TRN_PHASE_NEW
+                   $TRN_PHASE_OPN
+                   $TRN_PHASE_PAY
+                   $TRN_PHASE_XCL
+                   $TRN_PHASE_FIN);
+
+  #
+  # Design note: Transaction phases
+  #   Rational for a "Pay" phase - I've got a separate Payment phase because
+  #   if the transaction gets cancelled, we've got to return some money.
+  #   If cash or a check, that's easy, we do a popup and tell the agent to
+  #   return XX dollars or the check.  But if credit card(s), we need to 
+  #   invokereturn processing on the card(s).  So that's why.
+  #
+  our $TRN_PHASE_NEW = 'n';    # New, unstarted transaction
+  our $TRN_PHASE_OPN = 'o';    # Open transaction - ringing up sales
+  our $TRN_PHASE_PAY = 'p';    # Payment phase of transaction
+  our $TRN_PHASE_XCL = 'x';    # Cancelled transaction
+  our $TRN_PHASE_FIN = 'z';    # Completed transaction
+
+  my @COLS = qw/trnPhase trnUser trnMod trnStation trnCashAmount trnCheckAmount trnCheckInfo trnTaxAmount trnTaxRate trnPickupCode trnNote/;
+  my $DEBUG = $ENV{'HTX_DEBUG'} || 0;
 
 #
-# Design note: Transaction phases
-#   Rational for a "Pay" phase - I've got a separate Payment phase because
-#   if the transaction gets cancelled, we've got to return some money.
-#   If cash or a check, that's easy, we do a popup and tell the agent to
-#   return XX dollars or the check.  But if credit card(s), we need to 
-#   run return processing on the card(s).  So that's why.
-#
-our $TRN_PHASE_NEW = 'n';    # New, unstarted transaction
-our $TRN_PHASE_OPN = 'o';    # Open transaction - ringing up sales
-our $TRN_PHASE_PAY = 'p';    # Payment phase of transaction
-our $TRN_PHASE_XCL = 'x';    # Cancelled transaction
-our $TRN_PHASE_FIN = 'z';    # Completed transaction
-
-#
-# A new transaction
+# Creates a new transaction object and corresponding record in the database.
+#   If a trnId is given, only the object is created, without the database.
 #
 sub new {
-    my ($class, $htx) = @_;
-    my $this = {
-### TODO:  add cashier, m.o.d., station etc... to a transaction record
+    emit __PACKAGE__ . "::new()" if $DEBUG;
+    my $class = shift;
+    my %cargs = _c(@_);
+    my $this  = {
         err     => q{},
-        htx     => $htx,
-        phase   => $TRN_PHASE_NEW,  # Transaction phase
-        sales   => [],              # List of items sold
-        tickets => [],              # List of associated tickets
-        trnId   => undef,           # Unique transaction ID
-        trnTimestamp   => undef,
-        trnCashAmount  => 0,        # Units are cents
-        trnCheckAmount => 0,        # Units are cents
-        trnCheckInfo   => q{},
-#        trnCCAmount    => 0,        # Units are cents
-#        trnCCInfo      => q{},
-#        trnCCApproval  => q{},
-#        trnCCTransNum  => q{},
-        trnTaxRate     => 0,        # Tax rate (ex: 0.05 for 5%)
-	charges		=> [],
-        taxAmount      => 0,        # Units are cents
+        htx     => $cargs{htx},     # Required
+        sales   => [],              # List of items sold (sale objects)
+        tickets => [],              # List of tickets sold (ticket objects)
+        charges => [],              # Credit/debit charges (charge objects)
+        #<<<
+        trnId          => $cargs{trnid}         || 0,        # Unique transaction ID
+        trnTimestamp   => $cargs{trntimestamp}  || 0,        # When the transaction happened
+        trnPhase       => $cargs{trnphase}      || $TRN_PHASE_NEW,       # char(1) comment "Disposition phase: new, open, pay, final or x-cancelled"
+        trnUser        => $cargs{trnuser}       || $ENV{USER} || q{},    # varchar(32) comment "cashier who did this transaction"
+        trnMod         => $cargs{trnmod}        || q{},      # varchar(32) comment "manager on duty"
+        trnStation     => $cargs{trnstation}    || q{},      # char(1) comment "Station ID"
+        trnCashAmount  => $cargs{trncashamount} || 0,        # int not null default 0 comment "Cash amount, unit:cents"
+        trnCheckAmount => $cargs{trncheckamount}|| 0,        # Units are cents
+        trnCheckInfo   => $cargs{trncheckinfo}  || q{},      # Misc check info
+        trnTaxAmount   => $cargs{trntaxamount}  || 0,        # int not null default 0 comment "Sales tax paid on the transaction, units:cents"
+        trnTaxRate     => $cargs{trntaxrate}    || 0,        # decimal(7,6) default 0 comment "Tax rate in effect, 0.074000 = 7.4%"
+        trnPickupCode  => $cargs{trnpickupcode} || mkpickup(), # int null unique comment "Pickup code for the items in this transaction"
+        trnNote        => $cargs{trnnote}       || q{},      # varchar(255) comment "Special note associated with this transaction"
+        #>>>
         subtotal       => 0,        # Units are cents
         total          => 0,        # Units are cents
         change         => 0,        # Units are cents
+        cc_tally       => 0,        # Credit/debit card totals (cents)
         prdcount       => 0,        # Number of products sold
         upgcount       => 0,        # Number of upgrades sold
         dsccount       => 0,        # Number of discounts sold
-	cc_tally       => 0,	    # Credit/debit card totals (cents)
     };
     bless($this, $class);
+    return $this if $this->{trnId};
+
+    my $htx = $this->{htx};
+    my $db = $htx->{db};
+    my $sql = "INSERT INTO transactions SET "
+            . join(q{,}, map {"$_ = " . $db->quote($this->{$_})} @COLS)
+            . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    $db->insert($sql);
+    if ($db->error) {
+        $this->{err} = "Error creating new transaction record: " . $db->error;
+        emit_error {-reason => $this->{err}} if $DEBUG;
+        return $this;
+    }
+
+    # Get back the ID
+    $this->{trnId} = $db->last_id;
+    $this->{err} = "Error getting transaction ID: " . $db->error if $db->error;
+    emit_error {-reason => $this->{err}} if $DEBUG && $this->{err};
+
+    # Initial phase change events
     $this->phase_change(undef);
     return $this;
 }
@@ -76,55 +109,93 @@ sub new {
 # Add an item to this transaction's sales
 #   Auto correlates similar items
 sub add_item {
+    emit __PACKAGE__ . "::add_item()" if $DEBUG;
     my ($this, $item, $qty) = @_;
     my $htx = $this->{htx};
     $item->{trnId} = $this->{trnId};
 
-    # Create or update the sale item record
-    my $this_item = undef;
+    # Existing sale? adding more of same?
     foreach my $sale (@{$this->{sales}}) {
-        if (   $sale->{salName} eq $item->{itmName}
-            && $sale->{salCost} == $item->{itmCost}) {
-            ### TODO: Price override matching
 
-            # TODO: If the item is a ticket, release what we got 
-            #   and re-acquire a chunk at the new quantity.
-            #   We do this so if timed tickets, we can get
-            #    a chunk in the same timeslot.
-            if ($item->{itmIsTicket}) {
-                my @tix = htx::ticket::reserve_more_tickets(-htx  => $htx,
-                                                            -sale => $sale,
-                                                            -like => $sale,  ###???should be a tix object...
-                                                            -qty  => $qty);
-                push @{$this->{tickets}}, @tix;
+        if (   $sale->{salType} eq $item->{itmType}
+            && $sale->{salName} eq $item->{itmName}
+            && $sale->{salCost} == $item->{itmCost}
+            && $sale->{salPaid} == $item->{itmCost}
+            && (!$item->{itmIsTicket}                    # not a ticket?
+                || (!$sale->{show} && !$item->{show})    # both pre-purchased tickets?
+                || ($sale->{show} 
+                   && $item->{show}
+                   && $sale->{show}->{shoId} == $item->{show}->{shoId}))
+            ) {
+
+            # Get more tickets - note: we get back the new total list, not just the added ones
+            if ($item->{itmIsTicket} && $item->{show}) {
+                 my @tix = htx::ticket::reserve_tickets(-htx  => $htx,
+                                                        -sale => $sale,
+                                                        -show => $item->{show},
+                                                        -qty  => $qty);
+                if ($htx::ticket::ERR 
+                 || (@tix != ($sale->{salQuantity} + $qty))) {
+                    $this->{err} = "Error reserving more tickets: " 
+                                 . ($htx::ticket::ERR || "quantity mismatch, want $sale->{salQuantity}+$qty, got " . (0+@tix));
+                    emit_error {-reason => $this->{err}} if $DEBUG;
+                    return $this->{err};
+                }
+                # add only the new ones to the existing list
+                my @newtix = ();
+                OLD: foreach my $ntix (@tix) {
+                    foreach my $otix (@{$this->{tickets}}) {
+                        next OLD if $otix->{tixId} == $ntix->{tixId};
+                    }
+                    push @newtix, $ntix;
+                }
+                push @{$this->{tickets}}, @newtix;
             }
 
-            # Existing - update the quantity
+            # Update the quantity
             $sale->{salQuantity} += $qty;
+            $sale->save;
+            if ($sale->error) {
+                $this->{err} = "Error updating sale item quantity: " . $sale->error;
+                emit_error {-reason => $this->{err}} if $DEBUG;
+                return $this->{err};
+            }
             $this->retally;
             $this->phase_check;
             $this->set_display_state;
-            return 0;
+            return $this->{err} = q{};
         }
     }
 
     # New sale
-    my $sal = {trnId        => $this->{trnId},
-               salType      => $item->{itmType},
-               salName      => $item->{itmName},
-               salCost      => $item->{itmCost},
-               salQuantity  => $qty,
-               salIsTaxable => $item->{itmIsTaxable},
-               salIsTicket  => $item->{itmIsTicket},
-               ### TODO:  Link the sale to an item, leaving cost & quantity here
-              };
-    push @{$this->{sales}}, $sal;
+    my $sale = htx::sale->new(
+        -htx          => $htx,
+        -trnId        => $item->{trnId},
+        -show         => $item->{show},
+        -salType      => $item->{itmType},
+        -salName      => $item->{itmName},
+        -salCost      => $item->{itmCost},
+        -salPaid      => $item->{itmPaid} || $item->{itmCost},
+        -salIsTaxable => $item->{itmIsTaxable},
+        -salIsTicket  => $item->{itmIsTicket},
+        -salIsTimed   => $item->{itmIsTimed},
+        -salQuantity  => $qty,
+        );
+    push @{$this->{sales}}, $sale;
+### TODO:  Design idea -- Link the sale to a future 'item' object, leaving cost & quantity here
 
-    # TODO: If a ticket, reserve the requested quantity
-    if ($item->{itmIsTicket}) {
+    # If a ticket, and show selected, reserve the requested quantity
+    if ($item->{itmIsTicket} && $item->{show}) {
         my @tix = htx::ticket::reserve_tickets(-htx  => $htx,
-                                            -sale => $sal,
-                                            -qty  => $qty);
+                                               -sale => $sale,
+                                               -show => $item->{show},
+                                               -qty  => $qty);
+        if ($htx::ticket::ERR || (@tix != $qty)) {
+            $this->{err} = "Error reserving tickets: " 
+                         . ($htx::ticket::ERR || "quantity mismatch, want $qty, got " . (0+@tix));
+            emit_error {-reason => $this->{err}} if $DEBUG;
+            return $this->{err};
+        }
         push @{$this->{tickets}}, @tix;
     }
 
@@ -132,7 +203,7 @@ sub add_item {
     $this->retally();
     $this->phase_check;
     $this->set_display_state;
-    return 0;
+    return $this->{err} = q{};
 }
 
 sub cash {
@@ -146,11 +217,11 @@ sub cash {
     return $this->{trnCashAmount};
 }
 
-# Adds charge to list, or returns total of charges
+# Adds charge object to list, or returns total of charges
 sub cc {
-    my ($this, $chg) = @_;
-    if (defined $chg) {
-        push @{$this->{charges}}, $chg;
+    my ($this, $crg) = @_;
+    if (defined $crg) {
+        push @{$this->{charges}}, $crg;
         $this->retally;
         $this->phase_check;
         $this->set_display_state;
@@ -187,19 +258,30 @@ sub change {
     return $this->{change};
 }
 
-# Record transaction to database
+# Record final transaction to database
 #  - Finalizes transaction
-#  - writes transaction and all sales records to database
+#  - Updates all database records: sales, tickets, transaction
 #  - Loads timestamp and transaction ID, for receipt printing, etc...
 sub complete {
+    emit __PACKAGE__ . "::complete()" if $DEBUG;
     my $this = shift;
     my $htx  = $this->{htx};
     my $cfg  = $htx->{cfg};
 
-    # Write the transaction to the database
-    $this->_save_transaction;
-    die "*** ".$this->error."\n"
-        if $this->error;    # TODO: Find a better way!
+    # Note: Charge records are written when the cc processing goes thru; no update needed here
+
+    # Sales records
+    foreach my $sale ($this->sales) {
+        $sale->save;
+        return $this->{err} = "Error updating sale: " . $sale->error if $sale->error;
+        my $err = htx::ticket::mark_tickets_as_sold($htx, $sale->{salId});
+        return $this->{err} = "Error marking tickes as sold: $err" if $err;
+    }
+
+    # Transaction record
+    $this->save;
+    return $this->{err} = "Unable to save transaction: " . $this->error
+        if $this->error;
 
     # Print the ticket(s)
     foreach my $tic ($this->tickets) {
@@ -222,18 +304,15 @@ sub error {
     return $this->{err};
 }
 
-# Generate a new 12-digit transaction id
-#  two-digit-station-ID + (epochtime-offset) + seq#
-sub gentid {
-    return time();      ### TODO: temp while trnId is still an int
+# Return the formatted pickup code XXXX-XXXXX (trnId-trnPickupCode)
+sub fmtpickup {
     my $this = shift;
-    my $htx  = $this->{htx};
-    my $cfg  = $htx->{cfg};
+    return sprintf '%d-%5.5d', $this->{trnId}, $this->{trnPickupCode};
+}
 
-    my $sid = $cfg->{pos}->{station_id} || 0;
-    my $tsp = strftime '%Y%m%d%H%M%S', localtime();
-    my $seq = 0;
-    return "$sid-$tsp-$seq";
+# Make a pickup code
+sub mkpickup {
+    return 1+int(rand(99999));
 }
 
 # Returns the amount owed (still to pay)
@@ -254,8 +333,8 @@ sub paid {
 ### TODO: hook in phase_change here too, or disallow it to change, only return
 sub phase {
     my ($this, $phase) = @_;
-    $this->{phase} = $phase if defined $phase;
-    return $this->{phase};
+    $this->{trnPhase} = $phase if defined $phase;
+    return $this->{trnPhase};
 }
 
 # Event processing when the transaction phase changes
@@ -272,16 +351,15 @@ sub phase_change {
     my $func = $htx->{func};
 
 # my $old = $old_phase || '-';  #TEMP
-# print "Phase change from $old to $this->{phase}\n"; ### TEMP
-    if ($this->{phase} eq $TRN_PHASE_NEW) {
-        $this->{trnId} = $this->gentid();
+# print "Phase change from $old to $this->{trnPhase}\n"; ### TEMP
+    if ($this->{trnPhase} eq $TRN_PHASE_NEW) {
         $this->{trnTaxRate} = $cfg->{pos}->{tax_rate};
     }
-    elsif ($this->{phase} eq $TRN_PHASE_OPN) {
+    elsif ($this->{trnPhase} eq $TRN_PHASE_OPN) {
     }
-    elsif ($this->{phase} eq $TRN_PHASE_PAY) {
+    elsif ($this->{trnPhase} eq $TRN_PHASE_PAY) {
     }
-    elsif ($this->{phase} eq $TRN_PHASE_XCL) {
+    elsif ($this->{trnPhase} eq $TRN_PHASE_XCL) {
         # Start timer for auto new-sale
         if ($cfg->{pos}->{auto_new_sale_enabled}) {
             my $delay = $cfg->{pos}->{auto_new_sale_delay} || 5000;
@@ -290,7 +368,7 @@ sub phase_change {
                                                   sub{$func->do_new_sale});
         }
     }
-    elsif ($this->{phase} eq $TRN_PHASE_FIN) {
+    elsif ($this->{trnPhase} eq $TRN_PHASE_FIN) {
         # Complete the transaction
         $this->complete;
 
@@ -303,7 +381,7 @@ sub phase_change {
         }
     }
     else {
-        die "\n*** Yikes! Bad transaction phase: <$this->{phase}>\n"
+        die "\n*** Yikes! Bad transaction phase: <$this->{trnPhase}>\n"
             . "  * I must die, this is too messed up!\n";
     }
 }
@@ -311,25 +389,52 @@ sub phase_change {
 # What phase are we in now?
 sub phase_check {
     my $this = shift;
-    my $old_phase = $this->{phase};
-    $this->{phase}
+    my $old_phase = $this->{trnPhase};
+    $this->{trnPhase}
         = $this->paid() && ($this->owed() <= 0) ? $TRN_PHASE_FIN
         : $this->paid() > 0 ? $TRN_PHASE_PAY
         : @{$this->{sales}} ? $TRN_PHASE_OPN
         :                     $TRN_PHASE_NEW;
     $this->phase_change($old_phase)
-        if $this->{phase} ne $old_phase;
-    return $this->{phase};
+        if $this->{trnPhase} ne $old_phase;
+    return $this->{trnPhase};
 }
 
-# Remove a sale item  ### TODO
+# Remove a sale item.  $i is index, one-based
 sub remove_item {
     my ($this, $i) = @_;
-### TODO: Remove item here
-    $this->retally;
+    my $htx = $this->{htx};
+    return if $i < 1 || $i > @{$this->{sales}};
+
+    my $sale = $this->{sales}->[$i-1];
+    my $salId = $sale->{salId};
+    if ($sale->{salIsTicket} && $sale->{show}) {
+
+        # Remove tickets from transaction's convienence list
+        my @newtix = ();
+        foreach my $tix (@{$this->{tickets}}) {
+            push @newtix, $tix if $tix->{salId} != $salId;
+        }
+        $this->{tickets} = \@newtix;
+
+        # Release hold on tickets
+        my $err = htx::ticket::release_tickets($htx, $salId);
+        if ($err) {
+            ### TODO: Error popup somehow
+            print STDERR "*** remove_item(): $err\n";
+            return $err;
+        }
+    }
+
+    # Remove sale line from list
+    my @newlist = @{$this->{sales}};
+    @newlist = @newlist[0..$i-2, $i..$#newlist];
+    $this->{sales} = \@newlist;
+
+    $this->retally; ### TODO: Discounts must be rechecked for validity
     $this->phase_check;
     $this->set_display_state;
-    return "remove_item() NYI";
+    return q{};
 }
 
 # Redo taxes and totals
@@ -344,13 +449,13 @@ sub retally {
     $this->{taxtotal} = 0;
     foreach my $sale (@{$this->{sales}}) {
         $this->{prdcount} += $sale->{salQuantity}
-            if $sale->{salType} eq 'prd';
+            if $sale->{salType} eq $SALE_TYPE_PRODUCT;
         $this->{upgcount} += $sale->{salQuantity}
-            if $sale->{salType} eq 'upg';
+            if $sale->{salType} eq $SALE_TYPE_UPGRADE;
         $this->{dsccount} += $sale->{salQuantity}
-            if $sale->{salType} eq 'dsc';
-        $this->{subtotal} += $sale->{salQuantity} * $sale->{salCost};
-        $this->{taxtotal} += $sale->{salQuantity} * $sale->{salCost}
+            if $sale->{salType} eq $SALE_TYPE_DISCOUNT;
+        $this->{subtotal} += $sale->{salQuantity} * $sale->{salPaid};
+        $this->{taxtotal} += $sale->{salQuantity} * $sale->{salPaid}
             if $sale->{salIsTaxable};
     }
     $this->{trnTaxAmount} = int($this->{taxtotal} * $this->{trnTaxRate} + 0.5);
@@ -371,18 +476,41 @@ sub retally {
 	+ $this->{cc_tally};
     $this->{change} = $pmt - $this->{total};
 ### TEST
-print "\nTransaction tally:\n";
-print "  Subtotal \t$this->{subtotal}\n";
-print "  Tax Amount \t$this->{trnTaxAmount}\n";
-print "  Cash Amount\t$this->{trnCashAmount}\n";
-print "  Check Amount\t$this->{trnCheckAmount}\n";
-print "  CC Amounts (" . scalar(@{$this->{charges}}) . "):\n";
-foreach my $chg (@{$this->{charges}}) {
+if (0) {
+ print "\nTransaction tally:\n";
+ print "  Subtotal \t$this->{subtotal}\n";
+ print "  Tax Amount \t$this->{trnTaxAmount}\n";
+ print "  Cash Amount\t$this->{trnCashAmount}\n";
+ print "  Check Amount\t$this->{trnCheckAmount}\n";
+ print "  CC Amounts (" . scalar(@{$this->{charges}}) . "):\n";
+ foreach my $chg (@{$this->{charges}}) {
 	print "    $chg->{chgType} $chg->{chgResponseCode} APV=$chg->{chgApprovalCode} Amt=$chg->{chgAmount}\n";
+ }
+ print "  Total    \t$this->{total}\n";
+ print "  Change/owed\t$this->{change}\n";
 }
-print "  Total    \t$this->{total}\n";
-print "  Change/owed\t$this->{change}\n";
 ### END TEST
+}
+
+# Saves (updates) the transaction record in the database
+sub save {
+    emit __PACKAGE__ . "::save()" if $DEBUG;
+    my $this = shift;
+    my $htx = $this->{htx};
+    my $db = $htx->{db};
+    my $sql = "UPDATE transactions SET " 
+        . join(q{,}, map {"$_ = " . $db->quote($this->{$_})} @COLS)
+        . " WHERE trnId = " . $db->quote($this->{trnId})
+        . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    my $rec = $db->update($sql);
+    if ($db->error) {
+        $this->{err} = "Error updating existing transaction record: " . $db->error;
+        emit_error {-reason => $this->{err}} if $DEBUG;
+        return $this;
+    }
+    $this->{err} = q{};
+    return $this;
 }
 
 # Return the list of sales
@@ -458,69 +586,10 @@ sub set_display_state {
         $pays->dim;
     }
     else {
-        die "\n*** Yikes! Bad transaction phase: <$this->{phase}>\n"
+        die "\n*** Yikes! Bad transaction phase: <$this->{trnPhase}>\n"
             . "  * I must die, this is too messed up!\n";
     }
     $func->dim_by_phase;
-}
-
-sub _save_transaction {
-    my $this = shift;
-    my $htx = $this->{htx};
-    my $db = $htx->{db};
-
-    ### WORKING HERE
-
-    # Transaction record
-    my $err = $db->insert(
-        "INSERT INTO transactions SET "
-        ." trnId = $this->{trnId},"
-        # trnTimestamp timestamp default now(),
-        ."trnStatus = ".$db->quote($this->{phase}) .q{,}
-        ."trnUser = " . $db->quote($ENV{USER}) .q{,}
-        ."trnCashAmount = $this->{trnCashAmount},"
-        ."trnCheckAmount = $this->{trnCheckAmount},"
-        ."trnCheckInfo = ".$db->quote($this->{trnCheckInfo}).q{,}
-        ."trnTaxAmount = ".$db->quote($this->{trnTaxAmount}).q{;}
-        );
-    return $this->{err} = $db->error if $db->error;
-
-    # Note: Charge records are written when the cc processing goes thru
-
-    # Sales records
-    foreach my $sale ($this->sales) {
-        ### TODO: Make a sale object and put this in there
-        my $err = $db->insert(
-            "INSERT INTO sales SET "
-            ."trnId = " . $db->quote($sale->{trnId}) .q{,}
-            ."salName = " . $db->quote($sale->{salName}) .q{,}
-            ."salQuantity = " . $db->quote($sale->{salQuantity}) .q{,}
-            ."salCost = " . $db->quote($sale->{salCost}) .q{,}
-            ."salIsTaxable = ".$db->quote($sale->{salIsTaxable}).q{;}
-            );
-        return $this->{err} = $db->error if $db->error;
-
-        # Get back the sale ID
-        $sale->{salId} = $db->last_id;
-        return $this->{err} = $db->error if $db->error;
-    }
-
-    # Ticket updates
-    foreach my $tic ($this->tickets) {
-
-        ### TODO: Move this to the tickets object
-        my $err = $db->update(
-            "UPDATE tickets "
-            . "SET "
-            . "salId = " . $db->quote($tic->{sal}->{salId}) .q{,}
-            . "tixState = " . $db->quote($tic->{tixState}) . q{,}
-            . "tixHoldUntil = 0 "
-            . "WHERE tixId = " . $db->quote($tic->{tixId}) .q{;}
-            );
-        return $this->{err} = $db->error if $db->error;
-    }
-
-    return $this->{err} = q{};
 }
 
 sub trnid {

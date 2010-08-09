@@ -189,8 +189,8 @@ sub process_cc {
         my $amt = dol($popup->get_amt);
         my $cmd
             = $popup->get_track
-            ? "ccproc charge $dup -t '" . $popup->get_track . "' $amt"
-            : "ccproc charge $dup -a '"
+            ? "htx-ccproc charge $dup -t '" . $popup->get_track . "' $amt"
+            : "htx-ccproc charge $dup -a '"
             . $popup->get_acct
             . "' -c '"
             . $popup->get_ccv
