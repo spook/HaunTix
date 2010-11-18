@@ -20,13 +20,16 @@ GetOptions ($opts, "help|h",
                    "duplicate-check|d",
                    "expires|e=s",
                    "track|t=s",
-                   "verbose|v") or pod2usage(2);
+                   "verbose|v",
+                   "web|w") or pod2usage(2);
 pod2usage(1) if $opts->{help};
 
 my $htx = {};    ### TODO: Make this an htx object
 read_config $CONFIG_FILE => $htx->{cfg};
 
 my $cmd = $ARGV[0] || q{};
+$opts->{expires} =~ s{/}{}mg if $opts->{expires};                   # Cleanup delimiters
+$opts->{'account-number'} =~ s{-}{}mg if $opts->{'account-number'}; # Cleanup delimiters
 exit charge($htx, $opts)  if $cmd =~ m/^charge$/i;
 exit refund($htx, $opts)  if $cmd =~ m/^refund$/i;
 exit inquire($htx, $opts) if $cmd =~ m/^inquire$/i;
@@ -41,18 +44,21 @@ sub charge {
     die "*** Invalid amount, specify dollars like 1.23\n"
         if $amt !~ m/^\d+(\.\d{0,2})?/;
     my $t0 = [gettimeofday];
+    my $useweb = $opts->{web}? 1 : 0;
     my $dup = $opts->{'duplicate-check'}? "CHECKING_ON": "CHECKING_OFF";
     my $rsp = $opts->{track} 
         ? htx::cc::charge_swiped($htx,
                                 Track  => $opts->{track},
                                 DuplicateMode => $dup,
-                                Amount => $amt)
+                                Amount => $amt,
+                                UseWeb => $useweb)
         : htx::cc::charge_keyed($htx,
                                 AcctNum  => $opts->{'account-number'} || q{},
                                 ExpDate  => $opts->{expires} || q{},
                                 CardCode => $opts->{ccv2}    || q{},
                                 DuplicateMode => $dup,
-                                Amount   => $amt);
+                                Amount   => $amt,
+                                UseWeb   => $useweb);
     die "*** No response from processor\n" if !$rsp;
     my $elapsed = tv_interval ( $t0, [gettimeofday]);
     foreach my $k (sort keys %$rsp) {
@@ -69,17 +75,20 @@ sub refund {
     die "*** Invalid amount, specify dollars like 1.23\n"
         if $amt !~ m/^\d+(\.\d{0,2})?/;
     my $t0 = [gettimeofday];
+    my $useweb = $opts->{web}? 1 : 0;
     my $dup = $opts->{'duplicate-check'}? "CHECKING_ON": "CHECKING_OFF";
     my $rsp = $opts->{track} 
         ? htx::cc::refund_swiped($htx,
                                 Track  => $opts->{track},
                                 DuplicateMode => $dup,
-                                Amount => $amt)
+                                Amount => $amt,
+                                UseWeb => $useweb)
         : htx::cc::refund_keyed($htx,
                                 AcctNum  => $opts->{'account-number'} || q{},
                                 ExpDate  => $opts->{expires} || q{},
                                 DuplicateMode => $dup,
-                                Amount   => $amt);
+                                Amount   => $amt,
+                                UseWeb   => $useweb);
     die "*** No response from processor\n" if !$rsp;
     my $elapsed = tv_interval ( $t0, [gettimeofday]);
     foreach my $k (sort keys %$rsp) {
@@ -93,10 +102,11 @@ sub refund {
 sub inquire {
     my ($htx, $opts) = @_;
     my $batchnum = $ARGV[1] || q{};
+    my $useweb = $opts->{web}? 1 : 0;
     die "*** Invalid batch number\n" if $batchnum !~ m/^\d+$/;
 
     my $t0 = [gettimeofday];
-    my $rsp = htx::cc::batch_inquiry($htx, $batchnum);
+    my $rsp = htx::cc::batch_inquiry($htx, $batchnum, $useweb);
     die "*** No response from processor\n" if !$rsp;
 
     my $elapsed = tv_interval ( $t0, [gettimeofday]);
@@ -111,8 +121,9 @@ sub inquire {
 sub settle {
     my ($htx, $opts) = @_;
 
+    my $useweb = $opts->{web}? 1 : 0;
     my $t0 = [gettimeofday];
-    my $rsp = htx::cc::batch_settle($htx);
+    my $rsp = htx::cc::batch_settle($htx, $useweb);
     die "*** No response from processor\n" if !$rsp;
 
     my $elapsed = tv_interval ( $t0, [gettimeofday]);
@@ -144,6 +155,7 @@ htx-ccproc - Simple interface to credit card processing
   -d    --duplicate-check   Enable duplicate checking
   -e    --expires           Expiration date (YYMM)
   -t    --track             Track data from swipe
+  -w    --web               Use Web (e-commerce) gateway
 
 =head1 DESCRIPTION
 

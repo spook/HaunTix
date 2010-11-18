@@ -74,7 +74,7 @@ sub availables {
     return $shows;
 }
 
-# A show - creates new record in d/b, with a new salId.
+# A show - creates new record in d/b, with a new shoId.
 # If shoId is provided, then just creates the object without the database part.
 #  $o = new::show->new(htx => $htx, ...)
 #  if ($o->error) ...

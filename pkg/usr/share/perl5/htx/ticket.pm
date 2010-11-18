@@ -23,6 +23,7 @@ package htx::ticket;
     $TIX_STATE_SOLD
     $TIX_STATE_USED
     $TIX_STATE_VOID
+    $TIX_STATE_SWAP
     $TIX_POOL_BOOTH
     $TIX_POOL_WEB
   );
@@ -34,6 +35,7 @@ package htx::ticket;
   our $TIX_STATE_SOLD = 'Sold';    # sold to a purchaser
   our $TIX_STATE_USED = 'Used';    # used/expired
   our $TIX_STATE_VOID = 'Void';    # voided/cancelled
+  our $TIX_STATE_SWAP = 'Swap';    # ticket was swapped for another show or type
 
   our $TIX_POOL_BOOTH = 'b';       # Tickets allocated to on-site ticket booth
   our $TIX_POOL_WEB   = 'w';       # Tickets alloacted to web-site
@@ -41,6 +43,12 @@ package htx::ticket;
   our $ERR = q();                  # Error string for factory methods
   my @COLS = qw/salId shoId tixCode tixPool tixState tixHoldUntil tixIsPreprinted tixNote/;
   my $DEBUG = $ENV{'HTX_DEBUG'} || 0;
+
+# Return current error status
+sub error {
+    my $this = shift;
+    return $this->{err};
+}
 
 #
 # Creates a new ticket object and a new record in the database
@@ -85,6 +93,89 @@ sub new {
     $this->{tixId} = $db->last_id;
     $this->{err} = "Error getting ticket ID: " . $db->error if $db->error;
     emit_error {-reason => $this->{err}} if $DEBUG && $this->{err};
+    return $this;
+}
+
+# Object constructor: Loads a new ticket object from the database.
+#  Sets the error string if the record does not exist:
+#    $s = htx::ticket->load(htx->$htx, tixId => $tixId);
+#    if ($s->error) ...
+sub load {
+    emit __PACKAGE__ . "::load()" if $DEBUG;
+    my $class = shift;
+    my %cargs = _c(@_);
+    my $this  = {
+        err            => q{},
+        htx            => $cargs{htx},
+        tixId          => $cargs{tixid} || 0,
+    };
+    bless($this, $class);
+
+    # Look for the record
+    my $htx = $this->{htx};
+    my $db = $htx->{db};
+    my $sql = "SELECT " 
+        . join(q{,}, @COLS)
+        . " FROM tickets WHERE tixId = " . $db->quote($this->{tixId})
+        . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    my $recs = $db->select($sql);
+    if ($db->error) {
+        $this->{err} = "Error loading existing ticket record: " . $db->error;
+        emit_error {-reason => $this->{err}} if $DEBUG;
+        return $this;
+    }
+    if (@$recs != 1) {
+        $this->{err} = "Not one ticket record found for ticket ID $this->{tixId}";
+        emit_error {-reason => $this->{err}} if $DEBUG;
+        return $this;
+    }
+    foreach my $k (@COLS) {
+        $this->{$k} = $recs->[0]->{$k} || q{};
+    }
+    return $this;
+}
+
+
+
+# Multiple Object Constructor:
+#  Finds all tickets for the given sale ID, and creates ticket objects for each.
+#  Returns a hashref containing an error string, and an arrayref that's 
+#    the list of ticket objects.  The ticket object list may be empty.
+#    $tl = htx::ticket::load_by_sale(-htx => $htx, -salId => $salId);
+#    if ($tl->{err}) ...
+#    @tickets = @{$tl->{tickets}};
+sub load_by_sale {
+    emit __PACKAGE__ . "::load()" if $DEBUG;
+    my %cargs = _c(@_);
+    my $this  = {
+        err     => q{},
+        htx     => $cargs{htx},
+        salId   => $cargs{salid} || 0,
+        tickets => [],
+    };
+
+    # Look for the records
+    my $htx = $this->{htx};
+    my $db = $htx->{db};
+    my $sql = "SELECT tixId," 
+            . join(q{,}, @COLS)
+            . " FROM tickets WHERE salId = " . $db->quote($this->{salId})
+            . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    my $recs = $db->select($sql);
+    if ($db->error) {
+        $this->{err} = "Error loading ticket records for salId=$this->{salId} : " . $db->error;
+        emit_error {-reason => $this->{err}} if $DEBUG;
+        return $this;
+    }
+
+    # For each ticket record, create a ticket object
+    foreach my $rec (@$recs) {
+        my $ticket = htx::ticket->new(-htx => $htx, %$rec);
+        push @{$this->{tickets}}, $ticket;
+    }
+
     return $this;
 }
 
@@ -214,7 +305,7 @@ sub reserve_tickets {
     return @tix;
 }
 
-# Class-function: Mark held tickets as sold, by salId
+# Class function: Mark held tickets as sold, by salId
 #   htx::ticket::mark_tickets_as_sold($htx, $salId);
 sub mark_tickets_as_sold {
     emit __PACKAGE__ . "::mark_tickets_as_sold()" if $DEBUG;
@@ -236,12 +327,39 @@ sub mark_tickets_as_sold {
     return $ERR = q{};
 }
 
+# Save the object out to the database
+sub save {
+    emit __PACKAGE__ . "::save()" if $DEBUG;
+    my $this = shift;
+    my $htx = $this->{htx};
+    my $db = $htx->{db};
+    my $sql = "UPDATE tickets SET " 
+        . join(q{,}, map {"$_ = " . $db->quote($this->{$_})} @COLS)
+        . " WHERE tixId = " . $db->quote($this->{tixId})
+        . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    my $rec = $db->update($sql);
+    if ($db->error) {
+        $this->{err} = "Error updating existing ticket record: " . $db->error;
+        emit_error {-reason => $this->{err}} if $DEBUG;
+        return $this;
+    }
+    $this->{err} = q{};
+    return $this;
+}
+
 # Class function
 # Make the ticket number from the id and code.
 #  See untixno for the reverse.
 sub mktixno {
     my ($id, $code) = @_;
     return sprintf "%d%4.4d", $id, $code;
+}
+
+# Object funtion - return the ticket number for the given ticket object
+sub tixno {
+    my $this = shift;
+    return mktixno($this->{tixId}, $this->{tixCode});
 }
 
 # Class function
@@ -309,7 +427,7 @@ sub print_ticket_T055020 {
     my $addr2   = $cfg->{haunt}->{addr2}   || q{};
     my $rftype  = $cfg->{haunt}->{refund_type} || q{};
     my $rfstmt  = $cfg->{haunt}->{refund_statement} || q{};
-    my $apolicy = $cfg->{haunt}->{arrival_policy}   || q{Please arrive 5 minutes early.};
+    my $apolicy = $this->{tixNote} || $cfg->{haunt}->{arrival_policy} || q{Please arrive 5 minutes early.};
     my $ticnum  = sprintf '%10.10d', mktixno($this->{tixId}, $this->{tixCode});
     my $sale    = $this->{sale};
     my $show    = $this->{show};
@@ -319,12 +437,12 @@ sub print_ticket_T055020 {
     my $trnId = $sale->{trnId};
     my $when1 = $sale->{salIsTimed}
               ? UnixDate($show->{shoTime}, q{%a %d-%b-%Y %H:%M})
-              : "   General Admission";
+              : $salName;
     $when1 =~ s/AM$/a/;
     $when1 =~ s/PM$/p/;
     my $when2 = $sale->{salIsTimed}
               ? UnixDate($show->{shoTime}, q{%I:%M%p %a - %d %b})
-              : "General Admission";
+              : $salName;
     $when2 =~ s/^0//g;
     ###$when2 =~ s/\s0//g;
     $when2 =~ s/AM/am/;
@@ -340,7 +458,7 @@ sub print_ticket_T055020 {
     $drv->cmd("1X11" . "000" . "0460" . "0001" . "L195021");    # Black bar
     $drv->cmd("1311000" . "0463" . "0047" . $rftype);
 
-    $drv->cmd("1111000" . "0452" . "0047" . "HaunTix v$htx::HTX_VERSION TID$trnId");
+    $drv->cmd("1111000" . "0452" . "0047" . "HaunTix $htx::HTX_VERSION TID$trnId");
 
     $drv->cmd("2911A08" . "0437" . "0170" . $intro);
     $drv->cmd("2911A24" . "0430" . "0130" . $name);

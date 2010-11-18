@@ -96,7 +96,7 @@ sub title_frame {
     my $f    = $this->Frame(-borderwidth => 1, -relief => 'groove');
     $this->{title_f} = $f;
     $f->Label(
-        -text       => 'Hauntix Ticketing System',
+        -text       => 'HaunTix Ticketing System',
         -font       => "$FONT_LG bold",
         -foreground => $COLOR_RED,
     )->pack();

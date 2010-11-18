@@ -98,21 +98,6 @@ sub fill {
     $e_acctnum->bind('<Key>'     => sub {$this->test_fields;});
     $e_acctnum->{_pop} = $this;
 
-    # CCV Field
-    ++$row;
-    $l->Label(-font => $FONT_LG, -text => "CCV Number:")
-        ->grid(-row => $row, -column => 0, -sticky => 'nse');
-    my $e_ccv = $l->FmtEntry(
-        -delay => 74,
-        -fcmd => \&fmt_ccv,
-        -font           => $FONT_LG,
-        -highlightcolor => 'yellow',
-        -textvariable   => \$this->{CardCode},
-    )->grid(-row => $row, -column => 1, -sticky => 'nsew');
-    $e_ccv->bind('<FocusIn>' => sub {$this->{nkp}->configure(-entry => $e_ccv)});
-    $e_ccv->bind('<Key>'     => sub {$this->test_fields;});
-    $e_ccv->{_pop} = $this;
-
     # Expiration Date
     ++$row;
     $l->Label(-font => $FONT_LG, -text => "Expiration Date:")
@@ -127,6 +112,21 @@ sub fill {
     $e_exp->bind('<FocusIn>' => sub {$this->{nkp}->configure(-entry => $e_exp)});
     $e_exp->bind('<Key>' => sub {$this->test_fields;});
     $e_exp->{_pop} = $this;
+
+    # CCV Field
+    ++$row;
+    $l->Label(-font => $FONT_LG, -text => "CCV Number:")
+        ->grid(-row => $row, -column => 0, -sticky => 'nse');
+    my $e_ccv = $l->FmtEntry(
+        -delay => 74,
+        -fcmd => \&fmt_ccv,
+        -font           => $FONT_LG,
+        -highlightcolor => 'yellow',
+        -textvariable   => \$this->{CardCode},
+    )->grid(-row => $row, -column => 1, -sticky => 'nsew');
+    $e_ccv->bind('<FocusIn>' => sub {$this->{nkp}->configure(-entry => $e_ccv)});
+    $e_ccv->bind('<Key>'     => sub {$this->test_fields;});
+    $e_ccv->{_pop} = $this;
 
     # Comment field
     ++$row;

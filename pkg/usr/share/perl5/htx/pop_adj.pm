@@ -53,7 +53,7 @@ sub fill {
 
     # Title block
     $l->Label(-font => $FONT_XL, 
-              -fg   => $COLOR_LTGRN,
+              -fg   => $COLOR_DKGRN,
               -text => "Price Adjust")
         ->grid(-row => 0, -column => 0, -columnspan => 2, -sticky => 'nsew');
     $l->Label(-font => $FONT_LG, -text => "$sale->{salQuantity} $sale->{salName}")

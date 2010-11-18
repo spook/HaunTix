@@ -223,7 +223,6 @@ sub print_totals {
     $drv->say(sprintf('Subtotal %10s  ', dollar($trn->subtotal())), 'right');
 
     # Tax
-    my $ratestr = sprintf('%4.2f', $trn->taxrate()) . q{%};
     $drv->say(sprintf('%4.2f%% Tax %10s T',
                       $trn->taxrate(), 
                       dollar($trn->tax())),

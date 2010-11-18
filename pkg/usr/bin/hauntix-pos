@@ -40,7 +40,8 @@ die "*** Unable to create initial transaction: " . $htx->{trn}->error . "\n"
 
 # Setup and show the GUI
 layout_screen($htx);
-$htx->{trn}->set_display_state();
+my $func = $htx->{func};
+$func->dim_by_phase;
 MainLoop;
 exit 0;
 
@@ -56,11 +57,11 @@ sub layout_screen {
     my $sw = $mw->screenwidth;
     $sh = 768 if $sh > 768;     # TEMP
     $sw = 1024 if $sw > 1024;   # TEMP
+    $sh -= 50;  # TEMP
     $mw->geometry("${sw}x${sh}+0+0");
     $mw->resizable( 0, 0 );    # Can't change size
 #    $mw->overrideredirect(1);  # remove all window decorations
-    $mw->title("Hauntix Ticketing System")
-        ; #not visible, since we turn of window decos, but useful when debugging
+    $mw->title("HaunTix Ticketing System");
 
     # Screen sections
     $htx->{head} = htx::pos_head->new($mw, $htx)->fill()->start();
@@ -77,4 +78,7 @@ sub layout_screen {
     $htx->{info}->place(-x =>   0, -y => 477, @{$htx->{info}->{wantsize}});
     $htx->{func} = htx::pos_func->new($mw, $htx)->fill()->start();
     $htx->{func}->place(-x =>   0, -y => 608, @{$htx->{func}->{wantsize}});
+
+    # Start a recurring updater for the info panel
+    $mw->repeat(15000, sub {$htx->{info}->update()});
 }

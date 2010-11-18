@@ -1,4 +1,4 @@
-drop database hauntix;
+drop database if exists hauntix;
 create database hauntix;
 use hauntix;
 
@@ -32,7 +32,7 @@ create table upgrades (
 # Discounts and coupons
 create table discounts (
     dscName varchar(32) not null unique comment "Name of coupon or discount",
-    dscType enum ("FixedAmount", "Percent"),
+    dscMethod enum ("FixedAmount", "Percent"),
     dscAmount int not null comment "Cents off or hundredths of percent off",
     dscApplyToAll boolean default false comment "Apply this discount to the whole transaction?", # If percent its %-off subtotal; if fixed its foreach product in the class
     dscMinProducts int null comment "Minimum number of products in the class that are needed for this discount to apply",
@@ -47,13 +47,15 @@ create table transactions (
     trnPhase char(1) comment "Disposition phase: new, open, pay, final or x-cancelled",
     trnUser varchar(32) comment "cashier who did this transaction",
     trnMod varchar(32) comment "manager on duty",
-    trnStation char(1) comment "Station ID",
+    trnStation char(1) comment "Station ID"
     trnCashAmount int not null default 0 comment "Cash amount, unit:cents",
     trnCheckAmount int not null default 0 comment "Check amount, unit:cents",
     trnCheckInfo varchar(24) comment "Check holder name and check number or other info",
     trnTaxAmount int not null default 0 comment "Sales tax paid on the transaction, units:cents",
     trnTaxRate decimal(7,6) default 0 comment "Tax rate in effect, 0.074000 = 7.4%",
     trnPickupCode int unsigned null comment "Pickup code for the items in this transaction",
+    trnRemoteAddr varchar(16) comment "IP address of customer for web",
+    trnEmail varchar(255) comment "Email address of customer for web",
     trnNote varchar(255) comment "Special note associated with this transaction"
     );
 
@@ -122,13 +124,15 @@ create table shows (
 
 # Attempted event entry records - when a customer is scanned into the event
 create table scans (
+    scnId int not null unique auto_increment primary key comment "Scan ID",
     scnTimestamp timestamp default now(),
     scnNumber varchar(16) not null comment "Scanned ticket number - may NOT be a valid ticket so not an fk",
+    scnStatus varchar(32) comment "Textual status",
     scnResult enum ("Allowed", "Denied", "ForceAllow", "ForceDeny"),
-    usrId int not null comment "User agent who did the scan"
+    scnUser varchar(32) comment "User agent who did the scan"
     );
 
-# Configs these should be in the server config file!
+# Configs - these should be in the server config file!
 ALTER TABLE transactions AUTO_INCREMENT = 4700; # Pick something!
 #SET GLOBAL server_id=3;                 # Use station number where the server is at
 #SET GLOBAL auto_increment_increment=7;  # Must be at least the number of stations, and then some
@@ -136,5 +140,8 @@ ALTER TABLE transactions AUTO_INCREMENT = 4700; # Pick something!
 
 # Initial setup
 drop user 'hauntix'@'localhost';
+drop user 'hauntix'@'%';
 create user 'hauntix'@'localhost' identified by "some.password.goes.here";
+create user 'hauntix'@'%' identified by "some.password.goes.here";
 grant all on hauntix.* to 'hauntix'@'localhost';
+grant all on hauntix.* to 'hauntix'@'%';

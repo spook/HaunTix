@@ -12,7 +12,7 @@ use htx::db;
 package htx::pos_db;
   require Exporter;
   our @ISA    = qw(Exporter);
-  our @EXPORT = qw(connect_db load_items save_transaction);
+  our @EXPORT = qw(connect_db load_items);
 
 #
 # Connect to our database and set it up
@@ -71,15 +71,16 @@ sub load_items {
     }
 
     # Discounts
-    my $discounts = $db->select("SELECT dscName,dscAmount,dscScreenPosition,dscClass FROM discounts;");
+    my $discounts = $db->select("SELECT dscName,dscMethod,dscAmount,dscClass,dscScreenPosition FROM discounts;");
     return $db->error if $db->error;
     foreach my $d (@$discounts) {
         $htx->{items}->{$d->{dscName}} = {
             itmName           => $d->{dscName},
-            itmCost           => -$d->{dscAmount},
+            itmMethod         => $d->{dscMethod},   # FixedAmount, Percent, ...
+            itmCost           => -$d->{dscAmount},  # cents or hundredths of percent off
             itmClass          => $d->{dscClass},
             itmScreenPosition => $d->{dscScreenPosition},
-            itmType           => "dsc"
+            itmType           => "dsc",
         };
     }
 

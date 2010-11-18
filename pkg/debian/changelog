@@ -1,8 +1,16 @@
+hauntix (0.5) unstable; urgency=low
+
+  * Common modules updated for web subsystem.
+
+ -- Uncle Spook <15347500+spook@users.noreply.github.com>  Mon, 19 Aug 2010 16:17:19 -0600
+
 hauntix (0.4) unstable; urgency=low
 
   * Changing to pre-loaded ticket model, from create-on-demand model.
+  * Timed-ticketing working well now.
+  * Some restructuring for web-site subsystem.
 
- -- Uncle Spook <15347500+spook@users.noreply.github.com>  Fri, 09 Jul 2010 21:14:28 -0600
+ -- Uncle Spook <15347500+spook@users.noreply.github.com>  Mon, 09 Augl 2010 17:52:47 -0600
 
 
 hauntix (0.3) unstable; urgency=low

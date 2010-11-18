@@ -1,0 +1,88 @@
+#!/usr/bin/perl -w
+#
+# Command-line interface to generate and load tickets
+#
+use strict;
+use warnings;
+use lib '../lib';
+use Config::Std;
+use Getopt::Long;
+use Pod::Usage;
+use Time::HiRes qw/gettimeofday tv_interval/;
+use htx;
+use htx::pos_db;
+use htx::show;
+use htx::ticket;
+
+my $opts = {};
+GetOptions ($opts, "help|h",
+                   "config-file|c=s",
+                   "quantity|n=s",
+                   "pool|p=s",
+                   "showid|s=s",
+                   "verbose|v") or pod2usage(2);
+pod2usage(1) if $opts->{help};
+my $quantity = int($opts->{quantity}||0);
+die "*** Positive integer --quantity required\n" if $quantity <= 0;
+my $pool = $opts->{pool} || $TIX_POOL_BOOTH;
+die "*** --pool must be '$TIX_POOL_BOOTH' or '$TIX_POOL_WEB'\n"
+    if ($pool ne $TIX_POOL_BOOTH) && ($pool ne $TIX_POOL_WEB);
+my $shoId = int($opts->{showid}||0);
+die "*** Valid --showid required\n" if $shoId <= 0;
+
+# Good random seed
+srand (time ^ $$ ^ unpack "%L*", `ps axww | gzip -f`);
+
+# Globals & config
+my $htx = {};
+read_config $opts->{'config-file'}||$CONFIG_FILE => $htx->{cfg};
+
+# Database setup
+connect_db($htx);
+print "Connected to database\n" if $opts->{verbose};
+
+# Does this show exist?
+my $show = htx::show->load(-htx => $htx, -shoId => $shoId);
+die "*** Could not load show # $shoId - does it exist?\n\t" . $show->error . "\n"
+    if $show->error;
+print "Valid show ID\n" if $opts->{verbose};
+
+# Generate new tickets
+my $t0 = [gettimeofday];
+for (1..$quantity) {
+    my $tix = new htx::ticket(-htx => $htx,
+                              -shoId => $shoId,
+                              -tixPool => $pool);
+    die "*** Error creating ticket: " . $tix->error()
+        if $tix->error;
+    print $tix->tixno()."\n"
+        if $opts->{verbose};
+}
+my $elapsed = tv_interval ( $t0, [gettimeofday]);
+print "Elapsed time $elapsed seconds\n" if $opts->{verbose};
+
+exit 0;
+
+__END__
+
+=head1 NAME
+
+htx-mktix - HaunTix Ticket generator
+
+=head1 SYNOPSIS
+
+ htx-mktix [options]
+
+ Options:
+  -h    --help          Usage summary
+  -c    --config-file   Alternate config file
+  -n    --quantity      Number of tickets to generate - required
+  -p    --pool          Ticket pool: b for booth, or w for web. Defaults to 'b'
+  -s    --showid        Show numer (shoId in database) - required
+  -v    --verbose       Verbose output
+
+=head1 DESCRIPTION
+
+Generates new idle tickets and loads them into the database.
+
+=cut

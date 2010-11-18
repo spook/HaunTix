@@ -12,6 +12,25 @@ package htx::charge;
   use htx::db;
   use Digest::MD5 qw/md5_hex/;
   use Term::Emit qw/:all/;
+  my @COLS = qw/
+    trnId 
+    chgTimestamp 
+    chgType 
+    chgDuplicateMode 
+    chgRequestAmount 
+    chgAmount 
+    chgApprovalCode 
+    chgBatchNum 
+    chgCardType 
+    chgCommercialCardResponseCode 
+    chgExpDate 
+    chgMaskedAcctNum 
+    chgProcessorResponse 
+    chgResponseCode 
+    chgTransactionID 
+    chgAcctNumSource 
+    chgAcctNumHash 
+    chgComment /;
   my $DEBUG = $ENV{'HTX_DEBUG'} || 0;
 
 sub new {
@@ -53,6 +72,47 @@ sub new {
         ccv     => q{},
     };
     bless($this, $class);
+    return $this;
+}
+
+# Multiple Object Constructor:
+#  Finds all charges for the given transaction ID, and creates charge objects for each.
+#  Returns a hashref containing an error string, and an arrayref that's 
+#    the list of charge objects.  The charge object list may be empty.
+#    $cl = htx::charge::load_by_transaction(-htx => $htx, -trnId => $trnId);
+#    if ($cl->{err}) ...
+#    @charges = @{$cl->{charges}};
+sub load_by_transaction {
+    emit __PACKAGE__ . "::load()" if $DEBUG;
+    my %cargs = _c(@_);
+    my $this  = {
+        err     => q{},
+        htx     => $cargs{htx},
+        trnId   => $cargs{trnid} || 0,
+        charges => [],
+    };
+
+    # Look for the records
+    my $htx = $this->{htx};
+    my $db = $htx->{db};
+    my $sql = "SELECT chgId," 
+            . join(q{,}, @COLS)
+            . " FROM charges WHERE trnId = " . $db->quote($this->{trnId})
+            . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    my $recs = $db->select($sql);
+    if ($db->error) {
+        $this->{err} = "Error loading charge records for trnId=$this->{trnId} : " . $db->error;
+        emit_error {-reason => $this->{err}} if $DEBUG;
+        return $this;
+    }
+
+    # For each charge record, create a charge object
+    foreach my $rec (@$recs) {
+        my $charge = htx::charge->new(-htx => $htx, %$rec);
+        push @{$this->{charges}}, $charge;
+    }
+
     return $this;
 }
 
@@ -119,13 +179,16 @@ sub error {
 # Set/get the expiration date (mmyy)
 sub expdate {
     my ($this, $val) = @_;
-    $this->{expdate} = $val if defined $val;
+    if (defined $val) {
+        $this->{expdate} = $val;
+        $this->{expdate} =~ s{/}{}; # Remove delimiter if given
+    }
     return $this->{expdate};
 }
 
-# Parse text response from CC processor
+# Parse text or hash response from CC processor
 sub parse_proc {
-    my ($this, $text) = @_;
+    my ($this, $rsp) = @_;
     foreach my $k (qw/
         AcctNumSource
         Amount
@@ -141,8 +204,13 @@ sub parse_proc {
         ResponseDescription
         TransactionID /
         ) {
-        $this->{"chg$k"} = $text =~ m/^\s*$k\s+=>\s+(.+)\s*$/im ? $1 : q{};
-        if ($k =~ m{Amount$}i) {
+        if (ref $rsp) {
+            $this->{"chg$k"} = exists $rsp->{$k}? $rsp->{$k} : q{};
+        }
+        else {
+            $this->{"chg$k"} = $rsp =~ m/^\s*$k\s+=>\s+(.+)\s*$/im ? $1 : q{};
+        }
+        if (($k =~ m{Amount$}i) && length($this->{"chg$k"})) {
             # Processor uses float dollars.  Use cents for internal storage.
             $this->{"chg$k"} = cent($this->{"chg$k"});
         }
@@ -169,7 +237,7 @@ sub save {
     foreach my $k (keys %$this) {
         next if $k !~ m/^chg/;
         next if $k eq "chgId";
-        next if $k eq "chgTimestamp";
+        next if $k eq "chgTimestamp";           # Don't set, so timestamp is auto
         next if $k eq "chgBatchAmount";         # We don't store this in the d/b
         next if $k eq "chgResponseDescription"; # We don't store this in the d/b
         if ($k eq "chgDuplicateMode") {

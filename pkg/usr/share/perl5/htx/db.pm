@@ -108,7 +108,7 @@ sub quote {
     return $this->{dbh}->quote(@_);
 }
 
-# Returns an arrayref (rows) of hashes (columns); undef on error
+# Returns an arrayref (rows) of hash refs (columns); undef on error
 sub select {
     my ($this, $stmt) = @_;
     my $dbh = $this->{dbh};

@@ -8,6 +8,7 @@ use strict;
 use warnings;
 
 package htx;
+  use Carp qw(cluck);
   require Exporter;
   our @ISA = qw(Exporter);
   our @EXPORT = qw($CONFIG_FILE 
@@ -17,7 +18,7 @@ package htx;
 
 
   our $HTX_NAME    = "Hauntix Ticketing System";
-  our $HTX_VERSION = "v0.4";
+  our $HTX_VERSION = "v0.5";
   ### TODO: This below is a mess - do it a better way!
   our $CONFIG_FILE = -r '/etc/htx/hauntix.conf'? '/etc/htx/hauntix.conf'
                    : -r ($ENV{DOCUMENT_ROOT}||q{}) . q{/../etc/htx/hauntix.conf}? $ENV{DOCUMENT_ROOT} . q{/../etc/htx/hauntix.conf}
@@ -50,6 +51,9 @@ sub _d {
 # Returns an integer cent amount given a float dollar amount
 sub cent {
     my $fdol = shift;
+    if (!defined($fdol) or ($fdol eq q{})) {
+        cluck "\ncent() called with empty value"; ### TEST
+    }
     return int($fdol*100.00 + 0.5);
 }
 

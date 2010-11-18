@@ -16,10 +16,12 @@ our @EXPORT = qw();
 use htx::pop_show;
 use htx::pos_style;
 
-my $FW            = 410;
-my $FH            = 530;
-my $COLS          = 3;
-my $ROWS          = 9;
+my $FW   = 410;
+my $FH   = 530;
+my $COLS = 3;
+my $ROWS = 9;
+
+my @SHOWS;  # List of show objects
 
 #
 # Make a new items button panel
@@ -71,11 +73,11 @@ sub fill {
             @btncmd      = (-command => sub {$this->process_item($itmnam);});
             $background
                 = (($htx->{items}->{$itmnam}->{itmType} eq 'prd')
-                    && !$htx->{items}->{$itmnam}->{itmIsTaxable})
-                ? $COLOR_BTN_PRD
+                    && $htx->{items}->{$itmnam}->{itmIsTicket})
+                ? $COLOR_BTN_TIX
                 : (($htx->{items}->{$itmnam}->{itmType} eq 'prd')
-                    && $htx->{items}->{$itmnam}->{itmIsTaxable})
-                ? $COLOR_BTN_TAX
+                    && !$htx->{items}->{$itmnam}->{itmIsTicket})
+                ? $COLOR_BTN_MCH
                 : ($htx->{items}->{$itmnam}->{itmType} eq 'upg')
                 ? $COLOR_BTN_UPG
                 : ($htx->{items}->{$itmnam}->{itmType} eq 'dsc')
@@ -165,6 +167,7 @@ sub process_item {
     my $nums = $htx->{nums};
     my $pays = $htx->{pays};
     my $bill = $htx->{bill};
+    my $func = $htx->{func};
 
     # Get quantity multiplier
     my $qty = $nums->get_amt() || 1;
@@ -197,27 +200,52 @@ sub process_item {
             if $item->{show};
     }
     elsif ($item->{itmIsTicket}) {
-        # Non-timed ticket - use show #1 always
-        $item->{show} = htx::show->load(-htx => $htx,
-                                        -shoId => 1);
-        if ($item->{show}->error) {
+        # Non-timed ticket
+        # Find the show matching the item's show name and class
+        if (!@SHOWS) {
+            @SHOWS = htx::show::all_shows($htx);
+            if ($htx::shows::ERR) {
 ### TODO: Need better way to show this kind of error
-            $nums->set_msg("No show #1: " . $item->{show}->error);
+                $nums->set_msg("Error loading shows: $htx::shows::ERR");
+                $item->{show} = undef;
+                $mw->bell;
+                return 0;
+            }
+            if (!@SHOWS) {
+### TODO: Need better way to show this kind of error
+                $nums->set_msg("No shows defined!");
+                $item->{show} = undef;
+                $mw->bell;
+                return 0;
+            }
+        }
+        foreach my $show (@SHOWS) {
+            if ((lc($show->{shoName}) eq lc($item->{itmName}))
+             && (lc($show->{shoClass}) eq lc($item->{itmClass})) ) {
+                # This is the show
+                $item->{show} = $show;
+                last;
+            }
+        }
+        if (!$item->{show}) {
+### TODO: Need better way to show this kind of error
+            $nums->set_msg("Could not find non-timed show for item itmName=$item->{itmName}");
             $item->{show} = undef;
             $mw->bell;
             return 0;
         }
-
     }
 
     # Add this item to the transaction
     if (my $err = $trn->add_item($item, $qty)) {
 ### TODO: pop a dialog box for this error
+        $func->dim_by_phase;
         $nums->set_msg($err);
         $mw->bell;
         return 0;
     }
     # Update related display elements
+    $func->dim_by_phase;
     $nums->set_tot($trn->total() / 100.0);
     $bill->selected(0); # clear selection if any
     $bill->update();

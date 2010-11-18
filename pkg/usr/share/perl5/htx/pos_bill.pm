@@ -20,13 +20,7 @@ package htx::pos_bill;
   use htx::transaction;
 
 my $FW = 365;
-my $FH = 530;
-
-my $COLOR_TXT_NOP = "black";      # Ordinary text
-my $COLOR_TXT_PRD = "#008000";    # Product text (green-ish)
-my $COLOR_TXT_TAX = "#806000";    # Taxable Product text (gold-ish)
-my $COLOR_TXT_UPG = "#000080";    # Upgrade text (blue-ish)
-my $COLOR_TXT_DSC = "#800000";    # Discount text (red-ish)
+my $FH = 480;
 
 #
 # Make a new bill (receipt) tally panel
@@ -52,10 +46,11 @@ sub new {
 
 # Adjust price or quantity
 sub do_adj {
-    my $this = shift;
-    my $htx  = $this->{htx};
-    my $mw   = $htx->{mw};
-    my $trn  = $htx->{trn};
+    my $this  = shift;
+    my $htx   = $this->{htx};
+    my $mw    = $htx->{mw};
+    my $trn   = $htx->{trn};
+    my $nums  = $htx->{nums};
     my $sales = $trn->{sales};
 
     return if !$this->{isel};
@@ -67,6 +62,8 @@ sub do_adj {
     if ($btn eq "OK") {
 ### TODO: pop adjust
         $sale->{salPaid} = $popup->get_amt;
+        $trn->retally();
+        $nums->set_tot($trn->total() / 100.0);
         ###TODO:  $popup->get_note;
         $this->update;
     }
@@ -78,11 +75,13 @@ sub do_del {
     my $this = shift;
     my $htx  = $this->{htx};
     my $trn  = $htx->{trn};
+    my $func = $htx->{func};
 
     return if !$this->{isel};
     $trn->remove_item($this->{si}); # Use si, not isel
     $this->{isel} = @{$trn->{sales}} if $this->{isel} > @{$trn->{sales}};
     $this->update;
+    $func->dim_by_phase;
 }
 
 # Move the selection marker up
@@ -234,9 +233,9 @@ sub fill_sale_line {
 
     my $fg
         = ($sale->{salType} eq 'prd')
-            && !$sale->{salIsTaxable} ? $COLOR_TXT_PRD
+            && $sale->{salIsTicket} ? $COLOR_TXT_TIX
         : ($sale->{salType} eq 'prd')
-            && $sale->{salIsTaxable}  ? $COLOR_TXT_TAX
+            && !$sale->{salIsTicket}  ? $COLOR_TXT_MCH
         : $sale->{salType} eq 'upg'   ? $COLOR_TXT_UPG
         : $sale->{salType} eq 'dsc'   ? $COLOR_TXT_DSC
         :                               $COLOR_TXT_NOP;

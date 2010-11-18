@@ -23,10 +23,15 @@ our @EXPORT = qw(
     $COLOR_DKGRN
     $COLOR_LTGRN
     $COLOR_BTN_NOP
-    $COLOR_BTN_PRD
-    $COLOR_BTN_TAX
+    $COLOR_BTN_TIX
+    $COLOR_BTN_MCH
     $COLOR_BTN_UPG
     $COLOR_BTN_DSC
+    $COLOR_TXT_NOP
+    $COLOR_TXT_TIX
+    $COLOR_TXT_MCH
+    $COLOR_TXT_UPG
+    $COLOR_TXT_DSC
     $COLOR_YELLOW
     $FONT_XXL
     $FONT_XL
@@ -50,10 +55,17 @@ our $COLOR_LTGRN = "#c5e3c5";
 our $COLOR_YELLOW = "yellow";
 
 our $COLOR_BTN_NOP = "#e3e3e3";  # Unused POS button background
-our $COLOR_BTN_PRD = "#c5e3c5";  # Product button background (green-ish)
-our $COLOR_BTN_TAX = "#e3dcc5";  # Taxable Product button background (gold-ish)
+our $COLOR_BTN_TIX = "#c5e3c5";  # Product button background (green-ish)
+our $COLOR_BTN_MCH = "#e3dcc5";  # Taxable Product button background (gold-ish)
 our $COLOR_BTN_UPG = "#c5c5e3";  # Upgrade button background (blue-ish)
 our $COLOR_BTN_DSC = "#e3c5c5";  # Discount button background (red-ish)
+
+our $COLOR_TXT_NOP = "black";      # Ordinary text
+our $COLOR_TXT_TIX = "#008000";    # Ticket text (green-ish)
+our $COLOR_TXT_MCH = "#806000";    # Merchandise text (gold-ish)
+our $COLOR_TXT_UPG = "#000080";    # Upgrade text (blue-ish)
+our $COLOR_TXT_DSC = "#800000";    # Discount text (red-ish)
+
 
 our $FONT_XXL = "sans-serif 35";    # Standard extra extra large font
 our $FONT_XL  = "sans-serif 28";    # Standard extra large font

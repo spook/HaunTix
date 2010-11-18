@@ -77,23 +77,24 @@ our %CC_CODES = (
 #
 sub charge_keyed {
     my ($htx, %ccdat) = @_;
+    my $ac = delete $ccdat{UseWeb}? q{ccw} : q{ccr};  # Merchant account
     return _cc_post_and_parse(
-        $htx,
-        {   SpecVersion => $htx->{cfg}->{ccr}->{SpecVersion}
+        $htx, $ac,
+        {   SpecVersion => $htx->{cfg}->{$ac}->{SpecVersion}
                 || "XWeb3.0",
-            XWebID  => $htx->{cfg}->{ccr}->{XWebID},
-            POSType => $htx->{cfg}->{ccr}->{POSType}
+            XWebID  => $htx->{cfg}->{$ac}->{XWebID},
+            POSType => $htx->{cfg}->{$ac}->{POSType}
                 || "PC",
-            AuthKey         => $htx->{cfg}->{ccr}->{AuthKey},
-            Mode            => $htx->{cfg}->{ccr}->{Mode},
-            Industry        => $htx->{cfg}->{ccr}->{Industry},
-            TerminalID      => $htx->{cfg}->{ccr}->{TerminalID},
-            PinCapabilities => $htx->{cfg}->{ccr}->{PinCapabilities}
+            AuthKey         => $htx->{cfg}->{$ac}->{AuthKey},
+            Mode            => $htx->{cfg}->{$ac}->{Mode},
+            Industry        => $htx->{cfg}->{$ac}->{Industry},
+            TerminalID      => $htx->{cfg}->{$ac}->{TerminalID},
+            PinCapabilities => $htx->{cfg}->{$ac}->{PinCapabilities}
                 || "FALSE",
-            TrackCapabilities => $htx->{cfg}->{ccr}->{TrackCapabilities}
+            TrackCapabilities => $htx->{cfg}->{$ac}->{TrackCapabilities}
                 || "NONE",
 
-            #        TrackingID      => $htx->{cfg}->{ccr}->{TrackingID},
+            #        TrackingID      => $htx->{cfg}->{$ac}->{TrackingID},
             TransactionType => "CreditSaleTransaction",
             DuplicateMode   => "CHECKING_OFF",
             CustomerPresent => "TRUE",
@@ -117,48 +118,27 @@ sub charge_keyed {
 
 sub charge_swiped {
     my ($htx, %ccdat) = @_;
-
-# Split the swipe into fields
-#    return "Missing Track data from card swipe"
-#        if !exists $ccdat{Track};
-#    if ($ccdat{Track} !~ m{^
-#                           ;                    # Start Sentinel
-#                           (?<pan>\d{10,19})    # Primary account number
-#                           =                    # Field separator
-#                           (?<expdat>\d{4})     # Expiration date YYMM
-#                           (?<svccod>\d{3})     # Service code
-#                           (?<dscdta>\w{1,13})  # Discretionary data (guide says max 10 chars, but test data has 13)
-#                           \?                   # End sentinal (?) cvt to 0x0F for tx
-#                           (?<lrc>.)?           # Longitudinal redundancy check - swipers often omit
-#                           $}xis) {
-#        return "Card swipe track does not match expected Track 2 format";
-#    }
-#    # Compute/Check the LRC
-#    my $lrc = 0;
-#    for my $i (0..length($ccdat{Track})) {
-#        $lrc ^= ord(substr($ccdat{Track},$i,1));
-#    }
-#    my $track_to_send = ";$+{pan}=$+{expdat}$+{svccod}$+{dscdta}?".chr($lrc);
+    my $ac = delete $ccdat{UseWeb}? q{ccw} : q{ccr};  # Merchant account
 
     # Instead of AcctNum and ExpDate, send "Track" data.
     #   Set TrackCapabilities to "TRACK1", "TRACK2", or "BOTH"
     return _cc_post_and_parse(
-        $htx,
-        {   SpecVersion => $htx->{cfg}->{ccr}->{SpecVersion}
+        $htx, $ac,
+        {   SpecVersion => $htx->{cfg}->{$ac}->{SpecVersion}
                 || "XWeb3.0",
-            XWebID  => $htx->{cfg}->{ccr}->{XWebID},
-            POSType => $htx->{cfg}->{ccr}->{POSType}
+            XWebID  => $htx->{cfg}->{$ac}->{XWebID},
+            POSType => $htx->{cfg}->{$ac}->{POSType}
                 || "PC",
-            AuthKey         => $htx->{cfg}->{ccr}->{AuthKey},
-            Mode            => $htx->{cfg}->{ccr}->{Mode},
-            Industry        => $htx->{cfg}->{ccr}->{Industry},
-            TerminalID      => $htx->{cfg}->{ccr}->{TerminalID},
-            PinCapabilities => $htx->{cfg}->{ccr}->{PinCapabilities}
+            AuthKey         => $htx->{cfg}->{$ac}->{AuthKey},
+            Mode            => $htx->{cfg}->{$ac}->{Mode},
+            Industry        => $htx->{cfg}->{$ac}->{Industry},
+            TerminalID      => $htx->{cfg}->{$ac}->{TerminalID},
+            PinCapabilities => $htx->{cfg}->{$ac}->{PinCapabilities}
                 || "FALSE",
-            TrackCapabilities => $htx->{cfg}->{ccr}->{TrackCapabilities}
+            TrackCapabilities => $htx->{cfg}->{$ac}->{TrackCapabilities}
                 || "TRACK2",
 
-            #        TrackingID      => $htx->{cfg}->{ccr}->{TrackingID},
+            #        TrackingID      => $htx->{cfg}->{$ac}->{TrackingID},
             TransactionType => "CreditSaleTransaction",
             DuplicateMode   => "CHECKING_OFF",
             CustomerPresent => "TRUE",
@@ -182,23 +162,24 @@ sub charge_moto {
 #
 sub refund_keyed {
     my ($htx, %ccdat) = @_;
+    my $ac = delete $ccdat{UseWeb}? q{ccw} : q{ccr};  # Merchant account
     return _cc_post_and_parse(
-        $htx,
-        {   SpecVersion => $htx->{cfg}->{ccr}->{SpecVersion}
+        $htx, $ac,
+        {   SpecVersion => $htx->{cfg}->{$ac}->{SpecVersion}
                 || "XWeb3.0",
-            XWebID  => $htx->{cfg}->{ccr}->{XWebID},
-            POSType => $htx->{cfg}->{ccr}->{POSType}
+            XWebID  => $htx->{cfg}->{$ac}->{XWebID},
+            POSType => $htx->{cfg}->{$ac}->{POSType}
                 || "PC",
-            AuthKey         => $htx->{cfg}->{ccr}->{AuthKey},
-            Mode            => $htx->{cfg}->{ccr}->{Mode},
-            Industry        => $htx->{cfg}->{ccr}->{Industry},
-            TerminalID      => $htx->{cfg}->{ccr}->{TerminalID},
-            PinCapabilities => $htx->{cfg}->{ccr}->{PinCapabilities}
+            AuthKey         => $htx->{cfg}->{$ac}->{AuthKey},
+            Mode            => $htx->{cfg}->{$ac}->{Mode},
+            Industry        => $htx->{cfg}->{$ac}->{Industry},
+            TerminalID      => $htx->{cfg}->{$ac}->{TerminalID},
+            PinCapabilities => $htx->{cfg}->{$ac}->{PinCapabilities}
                 || "FALSE",
-            TrackCapabilities => $htx->{cfg}->{ccr}->{TrackCapabilities}
+            TrackCapabilities => $htx->{cfg}->{$ac}->{TrackCapabilities}
                 || "NONE",
 
-            #        TrackingID      => $htx->{cfg}->{ccr}->{TrackingID},
+            #        TrackingID      => $htx->{cfg}->{$ac}->{TrackingID},
             #        TrackingID      => "Watch this 123",
             TransactionType => "CreditReturnTransaction",
             DuplicateMode   => "CHECKING_OFF",
@@ -211,23 +192,24 @@ sub refund_keyed {
 
 sub refund_swiped {
     my ($htx, %ccdat) = @_;
+    my $ac = delete $ccdat{UseWeb}? q{ccw} : q{ccr};  # Merchant account
     return _cc_post_and_parse(
-        $htx,
-        {   SpecVersion => $htx->{cfg}->{ccr}->{SpecVersion}
+        $htx, $ac,
+        {   SpecVersion => $htx->{cfg}->{$ac}->{SpecVersion}
                 || "XWeb3.0",
-            XWebID  => $htx->{cfg}->{ccr}->{XWebID},
-            POSType => $htx->{cfg}->{ccr}->{POSType}
+            XWebID  => $htx->{cfg}->{$ac}->{XWebID},
+            POSType => $htx->{cfg}->{$ac}->{POSType}
                 || "PC",
-            AuthKey         => $htx->{cfg}->{ccr}->{AuthKey},
-            Mode            => $htx->{cfg}->{ccr}->{Mode},
-            Industry        => $htx->{cfg}->{ccr}->{Industry},
-            TerminalID      => $htx->{cfg}->{ccr}->{TerminalID},
-            PinCapabilities => $htx->{cfg}->{ccr}->{PinCapabilities}
+            AuthKey         => $htx->{cfg}->{$ac}->{AuthKey},
+            Mode            => $htx->{cfg}->{$ac}->{Mode},
+            Industry        => $htx->{cfg}->{$ac}->{Industry},
+            TerminalID      => $htx->{cfg}->{$ac}->{TerminalID},
+            PinCapabilities => $htx->{cfg}->{$ac}->{PinCapabilities}
                 || "FALSE",
-            TrackCapabilities => $htx->{cfg}->{ccr}->{TrackCapabilities}
+            TrackCapabilities => $htx->{cfg}->{$ac}->{TrackCapabilities}
                 || "TRACK2",
 
-            #        TrackingID      => $htx->{cfg}->{ccr}->{TrackingID},
+            #        TrackingID      => $htx->{cfg}->{$ac}->{TrackingID},
             #        TrackingID      => "Watch this 123",
             TransactionType => "CreditReturnTransaction",
             DuplicateMode   => "CHECKING_OFF",
@@ -244,24 +226,25 @@ sub refund_swiped {
 #   Batchnum is six digits, ex: "000007"
 #
 sub batch_inquiry {
-    my ($htx, $batchnum) = @_;
+    my ($htx, $batchnum, $useweb) = @_;
+    my $ac = $useweb? q{ccw} : q{ccr};  # Merchant account
     return _cc_post_and_parse(
-        $htx,
-        {   SpecVersion => $htx->{cfg}->{ccr}->{SpecVersion}
+        $htx, $ac,
+        {   SpecVersion => $htx->{cfg}->{$ac}->{SpecVersion}
                 || "XWeb3.0",
-            XWebID  => $htx->{cfg}->{ccr}->{XWebID},
-            POSType => $htx->{cfg}->{ccr}->{POSType}
+            XWebID  => $htx->{cfg}->{$ac}->{XWebID},
+            POSType => $htx->{cfg}->{$ac}->{POSType}
                 || "PC",
-            AuthKey         => $htx->{cfg}->{ccr}->{AuthKey},
-            Mode            => $htx->{cfg}->{ccr}->{Mode},
-            Industry        => $htx->{cfg}->{ccr}->{Industry},
-            TerminalID      => $htx->{cfg}->{ccr}->{TerminalID},
-            PinCapabilities => $htx->{cfg}->{ccr}->{PinCapabilities}
+            AuthKey         => $htx->{cfg}->{$ac}->{AuthKey},
+            Mode            => $htx->{cfg}->{$ac}->{Mode},
+            Industry        => $htx->{cfg}->{$ac}->{Industry},
+            TerminalID      => $htx->{cfg}->{$ac}->{TerminalID},
+            PinCapabilities => $htx->{cfg}->{$ac}->{PinCapabilities}
                 || "FALSE",
-            TrackCapabilities => $htx->{cfg}->{ccr}->{TrackCapabilities}
+            TrackCapabilities => $htx->{cfg}->{$ac}->{TrackCapabilities}
                 || "NONE",
 
-            #        TrackingID      => $htx->{cfg}->{ccr}->{TrackingID},
+            #        TrackingID      => $htx->{cfg}->{$ac}->{TrackingID},
             #        TrackingID      => "Watch this 123",
             TransactionType      => "BatchRequestTransaction",
             BatchTransactionType => "INQUIRY",
@@ -274,24 +257,25 @@ sub batch_inquiry {
 # Settle the batch amount now.
 #
 sub batch_settle {
-    my ($htx) = @_;
+    my ($htx, $useweb) = @_;
+    my $ac = $useweb? q{ccw} : q{ccr};  # Merchant account
     return _cc_post_and_parse(
-        $htx,
-        {   SpecVersion => $htx->{cfg}->{ccr}->{SpecVersion}
+        $htx, $ac,
+        {   SpecVersion => $htx->{cfg}->{$ac}->{SpecVersion}
                 || "XWeb3.0",
-            XWebID  => $htx->{cfg}->{ccr}->{XWebID},
-            POSType => $htx->{cfg}->{ccr}->{POSType}
+            XWebID  => $htx->{cfg}->{$ac}->{XWebID},
+            POSType => $htx->{cfg}->{$ac}->{POSType}
                 || "PC",
-            AuthKey         => $htx->{cfg}->{ccr}->{AuthKey},
-            Mode            => $htx->{cfg}->{ccr}->{Mode},
-            Industry        => $htx->{cfg}->{ccr}->{Industry},
-            TerminalID      => $htx->{cfg}->{ccr}->{TerminalID},
-            PinCapabilities => $htx->{cfg}->{ccr}->{PinCapabilities}
+            AuthKey         => $htx->{cfg}->{$ac}->{AuthKey},
+            Mode            => $htx->{cfg}->{$ac}->{Mode},
+            Industry        => $htx->{cfg}->{$ac}->{Industry},
+            TerminalID      => $htx->{cfg}->{$ac}->{TerminalID},
+            PinCapabilities => $htx->{cfg}->{$ac}->{PinCapabilities}
                 || "FALSE",
-            TrackCapabilities => $htx->{cfg}->{ccr}->{TrackCapabilities}
+            TrackCapabilities => $htx->{cfg}->{$ac}->{TrackCapabilities}
                 || "NONE",
 
-            #        TrackingID      => $htx->{cfg}->{ccr}->{TrackingID},
+            #        TrackingID      => $htx->{cfg}->{$ac}->{TrackingID},
             #        TrackingID      => "Watch this 123",
             TransactionType      => "BatchRequestTransaction",
             BatchTransactionType => "SETTLEMENT",
@@ -303,8 +287,8 @@ sub batch_settle {
 # Common fn to post and parse the response
 #
 sub _cc_post_and_parse {
-    my ($htx, $subdat) = @_;
-    my $url = URI->new($htx->{cfg}->{ccr}->{url});
+    my ($htx, $ac, $subdat) = @_;
+    my $url = URI->new($htx->{cfg}->{$ac}->{url});
     $url->query_form(%$subdat);
     my $rstr = LWP::Simple::get "$url";
     return undef if !defined $rstr;

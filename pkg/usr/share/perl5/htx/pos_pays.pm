@@ -100,6 +100,7 @@ sub process_cash {
     my $trn  = $htx->{trn};
     my $bill = $htx->{bill};
     my $nums = $htx->{nums};
+    my $func = $htx->{func};
 
     # Get & verify amount - order: amt given, amt in numbar, total, -change
     $amt ||= cent($nums->get_amt)
@@ -111,6 +112,7 @@ sub process_cash {
 
     # Update with cash given
     $trn->cash($amt);
+    $func->dim_by_phase;
     $bill->update();
     $nums->set_chg($trn->change() / 100.0);
 }
@@ -249,12 +251,15 @@ sub _watch_ccproc {
     my $trn  = $htx->{trn};
     my $bill = $htx->{bill};
     my $nums = $htx->{nums};
+    my $func = $htx->{func};
     my $chg = $ccproc->{_chg};
 
     # Update progress bar
     my $pb  = $ccproc->{_prog};
     my $val = $pb->value;
-    $pb->value($val + int(0.047 * (100 - $val)));
+    $val++;
+    $val = 100 if $val > 100;
+    $pb->value($val);
 
     # Done?
     my $dc = $ccproc->{_dc};
@@ -294,6 +299,7 @@ sub _watch_ccproc {
         $trn->cc($chg);
 
         # Show the new bill and change amounts
+        $func->dim_by_phase;
         $bill->update();
         $nums->set_chg($trn->change() / 100.0);
 
@@ -336,6 +342,21 @@ sub _watch_ccproc {
             if $cfg->{sound}->{enabled} 
             && -r $cfg->{sound}->{cc_cancel};
         }
+        elsif ($dc->get_output() =~ m{no response}i) {
+
+            # Net down
+            $ccproc->{_stat}->configure(
+                -text => "Ugh! Is the net down?",
+                -fg   => $COLOR_VIO,
+                -bg   => $COLOR_GOLD
+            );
+            $ccproc->{_b_retry}->configure(-state => 'normal');
+
+            # Sound
+            system("aplay -q $cfg->{sound}->{net_down} &")
+                if $cfg->{sound}->{enabled} 
+                && -r $cfg->{sound}->{net_down};
+        }
         else {
 
             # Internal error
@@ -363,6 +384,7 @@ sub process_check {
     my $trn  = $htx->{trn};
     my $bill = $htx->{bill};
     my $nums = $htx->{nums};
+    my $func = $htx->{func};
     my $mw   = $htx->{mw};
 
     # Amount to show - order: amt given, amt in numbar, total, -change
@@ -384,10 +406,12 @@ sub process_check {
     if ($pressed eq "Full Amount") {
         $trn->check($maxamt);
         $trn->checkinfo($popup->get_info());
+        $func->dim_by_phase;
     }
     elsif ($pressed eq "OK") {
         $trn->check($popup->get_amt());
         $trn->checkinfo($popup->get_info());
+        $func->dim_by_phase;
     }
     else {
         $nums->set_msg("Check Cancelled", 1000);
