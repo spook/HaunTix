@@ -201,12 +201,14 @@ sub load_by_transaction {
             }
             $sale->{tickets} = $tl->{tickets};
 
-            # Get shoId from first ticket, and load that show
+            # Get shoId from first ticket, and load that show object into 
+            #   both the sale and the ticket
             # Note: it's not an error if the ticket has no shoId.
             #  That's how a FlexTix ticket is represented.
             if (@{$sale->{tickets}} && $sale->{tickets}->[0]->{shoId}) {
                 $sale->{show} = htx::show->load(-htx   => $this->{htx},
                                                 -shoId => $sale->{tickets}->[0]->{shoId});
+                map {$_->{show} = $sale->{show}} @{$sale->{tickets}};
                 # But it is an error if the ticket has a shoId for a non-existant show
                 if ($sale->{show}->error) {
                     $this->{err} = "No show for sale $sale->{salId}'s ticket: " . $sale->{show}->error;
@@ -250,4 +252,14 @@ sub error {
     return $this->{err};
 }
 
+sub TO_JSON {
+    my $this = shift;
+    my $o = {};
+    foreach my $k (keys %$this) {
+        $o->{$k} = $this->{$k} if $k =~ m/^sal/ || $k eq 'trnId';
+    }
+    return $o;
+}
+
 1;
+

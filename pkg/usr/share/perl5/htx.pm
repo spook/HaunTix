@@ -83,7 +83,7 @@ sub commify {
 }
 
 # Returns a plain-formatted dollar string, given integer cents
-#  No currenty sign, no commas
+#  No currency sign, no commas
 sub dol {
     my $cents = shift;
     my $str = sprintf('%4.2f', $cents / 100.0);

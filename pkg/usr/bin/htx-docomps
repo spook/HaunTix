@@ -1,0 +1,63 @@
+#!/usr/bin/perl -w
+#
+# Temporary wrapper for htx-mkcomp, until we add emailing and lists to htxc-mkcomp
+#  This script generates comps and sends email with the pickup code to the list of
+# email addresses given - it's all HARDCODED JUNK!
+
+use strict;
+use warnings;
+use lib '../lib';
+use MIME::Lite;
+
+my @to_list = split(/\s*,\s*/, join(',', @ARGV));
+foreach my $to (@to_list) {
+    my $cmd = q{perl -I pkg/usr/share/perl5 pkg/usr/bin/htx-mkcomp -c pkg/etc/htx/hauntix.conf -Q 2 -w};
+    $cmd .= qq{ -t "Early Season - Use by Oct 16th"};
+    $cmd .= qq{ -T "Award: Worked on Situations Nite, $to"};
+    my $out = qx($cmd 2>&1);
+    die "*** Unable to generate pickup code:\n$out\n"
+        unless $out =~ m/Pickup Code (\S+)/;
+    my $pikCode = $1;
+
+    my $msg = MIME::Lite->new(
+        From    => q{tickets@example.com},
+        To      => $to,
+        Subject => "Your Haunted Mines Tickets, thanx for helping on Situations Night!",
+        Type    => "multipart/mixed"
+    );
+    $msg->attach(
+        Type => "TEXT",
+        Data => qq{
+Thank you for participating in the Haunted Mines Full Rehearsal (Situations 
+Night).  As a thank you for your help, here are two Early Season VIP tickets.  
+This is in addition to any other tickets or awards you may earn throughout 
+the season.
+
+These tickets must be used by Sunday Oct 16th.  
+You may give them to friends or family, or use them yourself.
+
+                          ---- o ----
+
+To view and print your tickets, 
+   * Go to the Haunted Mines website at http://HauntedMines.org 
+   * Scroll down to the main menu under the big graphic (Calendar, Map & 
+      Directions, Tickets, etc...).  
+   * Click on the "Tickets" link.  
+   * On the Tickets page, enter your Pickup Code and email address.
+Your tickets will be emailed to you as a PDF file.  You may also view and 
+print the tickets right then.
+
+                    Your Pickup Code is $pikCode
+
+Keep this pickup code in a safe place; whoever has it can use these tickets.
+Thanx for visiting the Haunted Mines - we look forward to scaring you!
+
+}
+    );
+    $msg->send(
+        "smtp", "smtpout.secureserver.net",
+        AuthUser => q{15347500+spook@users.noreply.github.com},
+        AuthPass => q{Fire4700}
+    ) || die "Mail failure: $!\n";
+    print "  $pikCode sent to $to\n";
+}

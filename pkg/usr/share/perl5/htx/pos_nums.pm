@@ -8,6 +8,8 @@ use strict;
 use warnings;
 use Tk;
 use htx::frame;
+my $TESTMODE = ($ENV{HTX_TEST}||q{}) =~ m/n/;
+my $TESTFILE = 'htx-pos-nums.t.out';
 
 package htx::pos_nums;
 use htx;
@@ -43,15 +45,15 @@ sub new {
         -height      => $FH,
     );
     $this->{wantsize} = [-width => $FW, -height => $FH];
-    $this->{amt}  = 0;                # Current numeric amount in main display
-    $this->{mode} = $NUMBAR_MODE_AMT;
-    $this->{lbl_dsp} = undef;         # Label for main display value
-    $this->{lbl_amt} = undef;         # Label for amount mode
-    $this->{lbl_tot} = undef;         # Label for total mode
-    $this->{lbl_chg} = undef;         # Label for change mode
-    $this->{lbl_msg} = undef;         # Label for message mode
-    $this->{msg_tmr} = undef;         # Timer handle for timed messages
-    $this->{htx}     = $htx;
+    $this->{amt}      = 0;                                 # Current numeric amount in main display
+    $this->{mode}     = $NUMBAR_MODE_AMT;
+    $this->{lbl_dsp}  = undef;                             # Label for main display value
+    $this->{lbl_amt}  = undef;                             # Label for amount mode
+    $this->{lbl_tot}  = undef;                             # Label for total mode
+    $this->{lbl_chg}  = undef;                             # Label for change mode
+    $this->{lbl_msg}  = undef;                             # Label for message mode
+    $this->{msg_tmr}  = undef;                             # Timer handle for timed messages
+    $this->{htx}      = $htx;
     bless($this, $class);
     return $this;
 }
@@ -70,14 +72,12 @@ sub fill {
         -top    => '%1',
         -bottom => '%20'
     );
-    $this->{lbl_dsp}
-        = $nbf->Label(-text => '0', -font => $FONT_XL, -wraplength => 220)
-        ->pack(
+    $this->{lbl_dsp} = $nbf->Label(-text => '0', -font => $FONT_XL, -wraplength => 220)->pack(
         -padx   => 5,
         -side   => 'bottom',
         -anchor => 'se',
         -expand => 1
-        );
+    );
 
     # Numbar mode
     $this->{lbl_amt} = $nbf->Label(
@@ -123,15 +123,27 @@ sub fill {
         ++$i;
     }
 
-    # Keypad bindings too
+    # Keyboad bindings
     foreach my $key (0 .. 9) {
         $htx->{mw}->bind("<Key-$key>" => sub {$this->keypress($key);});
         $htx->{mw}->bind("<KP_$key>"  => sub {$this->keypress($key);});
     }
-    $htx->{mw}->bind("<period>"     => sub {$this->keypress(q{.});});
-    $htx->{mw}->bind("<KP_Decimal>" => sub {$this->keypress(q{.});});
-    $htx->{mw}->bind("c"            => sub {$this->keypress(q{C});});
-    $htx->{mw}->bind("C"            => sub {$this->keypress(q{C});});
+    $htx->{mw}->bind("<period>" => sub {$this->keypress(q{.});});
+    $htx->{mw}->bind("<Key-c>"  => sub {$this->keypress(q{C});});
+    $htx->{mw}->bind("<Key-C>"  => sub {$this->keypress(q{C});});
+
+    # Numeric keypad bindings
+    $htx->{mw}->bind("<KP_Insert>"    => sub {$this->keypress(q{0});});
+    $htx->{mw}->bind("<KP_End>"       => sub {$this->keypress(q{1});});
+    $htx->{mw}->bind("<KP_Down>"      => sub {$this->keypress(q{2});});
+    $htx->{mw}->bind("<KP_Page_Down>" => sub {$this->keypress(q{3});});
+    $htx->{mw}->bind("<KP_Left>"      => sub {$this->keypress(q{4});});
+    $htx->{mw}->bind("<KP_Begin>"     => sub {$this->keypress(q{5});});
+    $htx->{mw}->bind("<KP_Right>"     => sub {$this->keypress(q{6});});
+    $htx->{mw}->bind("<KP_Home>"      => sub {$this->keypress(q{7});});
+    $htx->{mw}->bind("<KP_Up>"        => sub {$this->keypress(q{8});});
+    $htx->{mw}->bind("<KP_Page_Up>"   => sub {$this->keypress(q{9});});
+    $htx->{mw}->bind("<KP_Delete>"    => sub {$this->keypress(q{.});});
 
     return $this;
 }
@@ -212,6 +224,12 @@ sub set_amt {
         -font       => $FONT_XL,
         -text       => $val
     );
+
+    # Test output
+    if ($TESTMODE && open (F, '>', $TESTFILE)) {
+        print F "Amt: $val\n";
+        close F;
+    }
 }
 
 sub set_tot {
@@ -233,6 +251,12 @@ sub set_tot {
         -font       => $FONT_XL,
         -text       => $txt
     );
+
+    # Test output
+    if ($TESTMODE && open (F, '>', $TESTFILE)) {
+        print F "Tot: $txt\n";
+        close F;
+    }
 }
 
 sub set_chg {
@@ -266,6 +290,12 @@ sub set_chg {
             -text       => $txt
         );
     }
+
+    # Test output
+    if ($TESTMODE && open (F, '>', $TESTFILE)) {
+        print F "Chg: $txt\n";
+        close F;
+    }
 }
 
 sub set_msg {
@@ -290,8 +320,13 @@ sub set_msg {
     # Timeout?
     if (($old_mode ne $NUMBAR_MODE_MSG) && $timeout) {
         my $old_amt = $this->{amt};
-        $this->{msg_tmr}
-            = $this->after($timeout, sub {$this->set($old_mode, $old_amt)});
+        $this->{msg_tmr} = $this->after($timeout, sub {$this->set($old_mode, $old_amt)});
+    }
+
+    # Test output
+    if ($TESTMODE && open (F, '>', $TESTFILE)) {
+        print F "Msg: $msg\n";
+        close F;
     }
 }
 

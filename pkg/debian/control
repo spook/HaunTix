@@ -1,9 +1,9 @@
 Package: hauntix
-Version: 0.5
+Version: 0.6
 Architecture: all
 Essential: no
 Maintainer: Uncle Spook <15347500+spook@users.noreply.github.com>
-Installed-Size: 1046
+Installed-Size: 1318
 Pre-Depends: perl, mysql-server, mysql-client
 Depends: libtk-perl, libcrypt-ssleay-perl, libconfig-std-perl, libdbi-perl, libdbd-mysql-perl
 Recommends: libterm-emit-perl

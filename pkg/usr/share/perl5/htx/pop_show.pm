@@ -21,7 +21,7 @@ package htx::pop_show;
   my $FH    = 550;
 
 #
-# Make a new showtime selection popup
+# Make a new showtime selection popup for timed-ticket shows (not GA shows)
 #
 sub new {
     my ($class, $parent, $htx) = @_;
@@ -53,9 +53,10 @@ sub fill {
 	$this->{tixPool}  = $cargs{tixpool}  || $TIX_POOL_BOOTH;
 
     # Figure out show schedule, first day available, make buttons (don't display yet)
-    $this->{shows} ||= htx::show::availables(-htx      => $this->{htx},
-                                             -shoClass => $this->{shoClass},
-                                             -tixPool  => $this->{tixPool});
+    $this->{shows} ||= htx::show::availables(-htx        => $this->{htx},
+                                             -shoClass   => $this->{shoClass},
+                                             -shoIsTimed => 1,
+                                             -tixPool    => $this->{tixPool});
     my $f = $this->add('Frame')->pack;
     my $g = $this->add('Frame')->pack;
     if ($htx::show::ERR) {

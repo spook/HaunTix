@@ -46,6 +46,20 @@ sub dbh {
     return $this->{dbh};
 }
 
+# Any SQL statement - unchecked
+sub do_sql {
+    my ($this, $stmt) = @_;
+    my $dbh = $this->{dbh};
+    $this->{err} = q{};
+
+    my $sth = $dbh->prepare($stmt);
+    return $this->{err} = "SQL statement preparation error: " . $sth->errstr()
+        if $sth->err();
+    return $this->{err} = "SQL statement execution error: " . $sth->errstr()
+        if !defined $sth->execute();
+    return q{};
+}
+
 sub disconnect {
     my $this = shift;
     my $dbh  = $this->{dbh};

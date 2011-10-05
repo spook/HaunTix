@@ -14,6 +14,7 @@ insert into products set
   prdCost = 1500,
   prdClass = "REG",
   prdIsTicket = true,
+  prdWebVisible = true,
   prdScreenPosition = 2;
 
 insert into products set
@@ -21,13 +22,15 @@ insert into products set
   prdCost = 2000,
   prdClass = "VIP",
   prdIsTicket = true,
+  prdWebVisible = true,
   prdScreenPosition = 5;
 
 insert into products set
   prdName = "Museum Admission",
   prdCost = 500,
-  prdClass = "WMMI",
+  prdClass = "MSM",
   prdIsTicket = true,
+  prdWebVisible = true,
   prdScreenPosition = 8;
 
 insert into products set
@@ -42,49 +45,81 @@ insert into products set
   prdCost = 1300,
   prdClass = "REG",
   prdIsTicket = true,
-  prdIsTimed = true;
-#  prdScreenPosition = 9;
+  prdIsTimed = true,
+  prdWebVisible = true,
+  prdScreenPosition = 17;
 
 insert into products set
   prdName = "VIP Timed",
   prdCost = 1800,
   prdClass = "VIP",
   prdIsTicket = true,
-  prdIsTimed = true;
-#  prdScreenPosition = 12;
+  prdIsTimed = true,
+  prdWebVisible = true,
+  prdScreenPosition = 20;
+
+
+insert into products set
+  prdName = "Early Rehearsal",
+  prdCost = 1500,
+  prdClass = "REG",
+  prdIsTicket = true,
+  prdIsTimed = false,
+  prdWebVisible = true,
+  prdScreenPosition = 21;
+
+insert into products set
+  prdName = "Late Rehearsal",
+  prdCost = 1500,
+  prdClass = "REG",
+  prdIsTicket = true,
+  prdIsTimed = false,
+  prdWebVisible = true,
+  prdScreenPosition = 22;
+
+insert into products set
+  prdName = "Rehearsal Timed VIP",
+  prdCost = 2000,
+  prdClass = "VIP",
+  prdIsTicket = true,
+  prdIsTimed = true,
+  prdWebVisible = true,
+  prdScreenPosition = 24;
+
+
 
 insert into products set
   prdName = "Beanie",
   prdCost = 1000,
-  prdIsTaxable = false,
+  prdIsTaxable = true,
   prdClass = "merchandise",
   prdScreenPosition = 0;
 
 insert into products set
   prdName = "T-Shirt Basic",
   prdCost = 1000,
-  prdIsTaxable = false,
+  prdIsTaxable = true,
   prdClass = "merchandise",
   prdScreenPosition = 3;
 
 insert into products set
   prdName = "T-Shirt Premium",
   prdCost = 1500,
-  prdIsTaxable = false,
+  prdIsTaxable = true,
   prdClass = "merchandise",
   prdScreenPosition = 4;
 
 insert into products set
   prdName = "Haunt Shirt",
   prdCost = 1500,
-  prdIsTaxable = false,
+  prdIsTaxable = true,
   prdClass = "merchandise",
   prdScreenPosition = 6;
 
 insert into products set
   prdName = "Hoodie",
   prdCost = 3000,
-  prdIsTaxable = false,
+  prdIsTaxable = true,
   prdClass = "merchandise",
   prdScreenPosition = 7;
 
@@ -107,123 +142,290 @@ insert into products set
 #  dscScreenPosition = 5;
 
 
+# Timed-ticket shows
+insert into shows set shoTime = "2011-10-01 19:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-01 19:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-01 20:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-01 20:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-01 20:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-01 20:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-01 21:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-01 21:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-01 21:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-01 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-01 22:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-01 22:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-01 22:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-01 22:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-01 23:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-01 23:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-01 23:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-01 23:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
 
-insert into shows set shoTime = "2010-10-01 19:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-01 19:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-01 20:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-01 20:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-01 20:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-01 20:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-01 21:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-01 21:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-01 21:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-01 21:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-01 22:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-01 22:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-01 22:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-01 22:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-01 23:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-01 23:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-01 23:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-01 23:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-02 19:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-02 19:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-02 20:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-02 20:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-02 20:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-02 20:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-02 21:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-02 21:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-02 21:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-02 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-02 22:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-02 22:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-02 22:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-02 22:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-02 23:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-02 23:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-02 23:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-02 23:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
 
-insert into shows set shoTime = "2010-10-02 19:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-02 19:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-02 20:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-02 20:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-02 20:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-02 20:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-02 21:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-02 21:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-02 21:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-02 21:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-02 22:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-02 22:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-02 22:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-02 22:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-02 23:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-02 23:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-02 23:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-02 23:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-03 19:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-03 19:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-03 20:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-03 20:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-03 20:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-03 20:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-03 21:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-03 21:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-03 21:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-03 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
 
-insert into shows set shoTime = "2010-10-03 19:30:00", shoClass = "REG", shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-03 19:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-03 20:00:00", shoClass = "REG", shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-03 20:00:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-03 20:30:00", shoClass = "REG", shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-03 20:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-03 21:00:00", shoClass = "REG", shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-03 21:00:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-03 21:30:00", shoClass = "REG", shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-03 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-08 19:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-08 19:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-08 20:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-08 20:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-08 20:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-08 20:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-08 21:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-08 21:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-08 21:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-08 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-08 22:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-08 22:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-08 22:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-08 22:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-08 23:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-08 23:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-08 23:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-08 23:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
 
-insert into shows set shoTime = "2010-10-08 19:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-08 19:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-08 20:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-08 20:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-08 20:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-08 20:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-08 21:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-08 21:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-08 21:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-08 21:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-08 22:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-08 22:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-08 22:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-08 22:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-08 23:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-08 23:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-08 23:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-08 23:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-09 19:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-09 19:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-09 20:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-09 20:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-09 20:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-09 20:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-09 21:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-09 21:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-09 21:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-09 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-09 22:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-09 22:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-09 22:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-09 22:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-09 23:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-09 23:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-09 23:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-09 23:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
 
-insert into shows set shoTime = "2010-10-09 19:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-09 19:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-09 20:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-09 20:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-09 20:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-09 20:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-09 21:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-09 21:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-09 21:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-09 21:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-09 22:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-09 22:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-09 22:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-09 22:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-09 23:00:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-09 23:00:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-09 23:30:00", shoClass = "REG", shoCost = 1500, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-09 23:30:00", shoClass = "VIP", shoCost = 2000, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-10 19:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-10 19:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-10 20:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-10 20:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-10 20:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-10 20:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-10 21:00:00", shoClass = "REG", shoIsTimed = true, shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-10 21:00:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-10 21:30:00", shoClass = "REG", shoIsTimed = true, shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
+insert into shows set shoTime = "2011-10-10 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
 
-insert into shows set shoTime = "2010-10-10 19:30:00", shoClass = "REG", shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-10 19:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-10 20:00:00", shoClass = "REG", shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-10 20:00:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-10 20:30:00", shoClass = "REG", shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-10 20:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-10 21:00:00", shoClass = "REG", shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-10 21:00:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-10 21:30:00", shoClass = "REG", shoCost = 1300, shoCapBoo =  50, shoCapWeb = 25;
-insert into shows set shoTime = "2010-10-10 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-
-insert into shows set shoTime = "2010-10-15 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-16 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-17 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-22 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-23 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-24 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-25 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-26 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-27 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-28 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-29 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-30 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-insert into shows set shoTime = "2010-10-31 21:30:00", shoClass = "VIP", shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
-
-insert into shows set shoTime = "2010-07-04 21:30:00", shoClass = "REG", shoCost = 2750, shoCapBoo =  30, shoCapWeb =  0, shoName="Independence";
-insert into shows set shoTime = "2010-07-04 21:30:00", shoClass = "VIP", shoCost = 4950, shoCapBoo =  20, shoCapWeb =  0, shoName="Independence";
+insert into shows set shoTime = "2011-10-15 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-16 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-17 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-22 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-23 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-24 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-25 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-26 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-27 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-28 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-29 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-30 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
+insert into shows set shoTime = "2011-10-31 21:30:00", shoClass = "VIP", shoIsTimed = true, shoCost = 1800, shoCapBoo =  15, shoCapWeb = 10;
 
 
+# Special shows with different name
+insert into shows set shoTime = "2012-09-17 20:00:00", shoClass = "REG", shoCost = 2750, shoCapBoo =  50, shoCapWeb = 50, shoName="Early Rehearsal";
+insert into shows set shoTime = "2012-07-04 20:00:00", shoClass = "VIP", shoCost = 4950, shoCapBoo =  50, shoCapWeb = 50, shoName="Early Rehearsal", shoIsTimed=true;
+insert into shows set shoTime = "2012-09-17 20:00:00", shoClass = "REG", shoCost = 2750, shoCapBoo =  50, shoCapWeb = 50, shoName="Late Rehearsal";
+insert into shows set shoTime = "2012-07-04 20:00:00", shoClass = "VIP", shoCost = 4950, shoCapBoo =  50, shoCapWeb = 50, shoName="Late Rehearsal", shoIsTimed=true;
+
+# General admission shows
+insert into shows set shoTime = "2011-09-30 19:30:00", shoClass = "REG", shoName="Regular Admission", shoCost = 1500, shoCapBoo = 25000, shoCapWeb = 25000, shoSellUntil = "947:20:00", shoId=701;
+insert into shows set shoTime = "2011-09-30 19:30:00", shoClass = "VIP", shoName="VIP Admission", shoCost = 2000, shoCapBoo = 25000, shoCapWeb = 25000, shoSellUntil = "947:20:00", shoId=702;
+insert into shows set shoTime = "2011-09-30 19:30:00", shoClass = "MSM", shoName="Museum Admission", shoCost = 500, shoCapBoo = 7000, shoCapWeb = 7000, shoSellUntil = "947:20:00", shoId=703;
+
+# Rehearsal shows
+insert into shows set shoTime = "2011-09-30 20:00:00", shoClass = "REG", shoName="Early Rehearsal", shoCost = 1500, shoCapBoo = 300, shoCapWeb = 300, shoSellUntil = "947:20:00", shoId=501;
+insert into shows set shoTime = "2011-09-30 21:00:00", shoClass = "REG", shoName="Late Rehearsal", shoCost = 1500, shoCapBoo = 300, shoCapWeb = 300, shoSellUntil = "24:20:00", shoId=502;
+insert into shows set shoTime = "2011-09-30 20:00:00", shoClass = "VIP", shoName="Early Rehearsal", shoCost = 1500, shoCapBoo = 300, shoCapWeb = 300, shoSellUntil = "24:20:00", shoId=503, shoIsTimed=true;
+insert into shows set shoTime = "2011-09-30 21:00:00", shoClass = "VIP", shoName="Late Rehearsal", shoCost = 1500, shoCapBoo = 300, shoCapWeb = 300, shoSellUntil = "947:20:00", shoId=504, shoIsTimed=true;
+
+# Rehearsal tickets
+insert into tickets set shoId = 501, tixCode=1312, tixPool="b";
+insert into tickets set shoId = 501, tixCode=3156, tixPool="b";
+insert into tickets set shoId = 501, tixCode=4413, tixPool="b";
+insert into tickets set shoId = 501, tixCode=7613, tixPool="b";
+insert into tickets set shoId = 501, tixCode=1233, tixPool="b";
+insert into tickets set shoId = 501, tixCode= 550, tixPool="b";
+insert into tickets set shoId = 501, tixCode=1440, tixPool="b";
+insert into tickets set shoId = 501, tixCode=9962, tixPool="b";
+insert into tickets set shoId = 501, tixCode=8672, tixPool="b";
+insert into tickets set shoId = 501, tixCode=2344, tixPool="b";
+
+insert into tickets set shoId = 501, tixCode=2222, tixPool="w";
+insert into tickets set shoId = 501, tixCode=2444, tixPool="w";
+insert into tickets set shoId = 501, tixCode=9585, tixPool="w";
+insert into tickets set shoId = 501, tixCode=8557, tixPool="w";
+insert into tickets set shoId = 501, tixCode=4584, tixPool="w";
+insert into tickets set shoId = 501, tixCode=2345, tixPool="w";
+insert into tickets set shoId = 501, tixCode= 159, tixPool="w";
+insert into tickets set shoId = 501, tixCode=4844, tixPool="w";
+insert into tickets set shoId = 501, tixCode=1713, tixPool="w";
+insert into tickets set shoId = 501, tixCode=2044, tixPool="w";
+
+insert into tickets set shoId = 502, tixCode=1312, tixPool="b";
+insert into tickets set shoId = 502, tixCode=3156, tixPool="b";
+insert into tickets set shoId = 502, tixCode=4413, tixPool="b";
+insert into tickets set shoId = 502, tixCode=7613, tixPool="b";
+insert into tickets set shoId = 502, tixCode=1233, tixPool="b";
+insert into tickets set shoId = 502, tixCode= 550, tixPool="b";
+insert into tickets set shoId = 502, tixCode=1440, tixPool="b";
+insert into tickets set shoId = 502, tixCode=9962, tixPool="b";
+insert into tickets set shoId = 502, tixCode=8672, tixPool="b";
+insert into tickets set shoId = 502, tixCode=2344, tixPool="b";
+
+insert into tickets set shoId = 502, tixCode=2222, tixPool="w";
+insert into tickets set shoId = 502, tixCode=2444, tixPool="w";
+insert into tickets set shoId = 502, tixCode=9585, tixPool="w";
+insert into tickets set shoId = 502, tixCode=8557, tixPool="w";
+insert into tickets set shoId = 502, tixCode=4584, tixPool="w";
+insert into tickets set shoId = 502, tixCode=2345, tixPool="w";
+insert into tickets set shoId = 502, tixCode= 159, tixPool="w";
+insert into tickets set shoId = 502, tixCode=4844, tixPool="w";
+insert into tickets set shoId = 502, tixCode=1713, tixPool="w";
+insert into tickets set shoId = 502, tixCode=2044, tixPool="w";
+
+insert into tickets set shoId = 503, tixCode=1312, tixPool="b";
+insert into tickets set shoId = 503, tixCode=3156, tixPool="b";
+insert into tickets set shoId = 503, tixCode=4413, tixPool="b";
+insert into tickets set shoId = 503, tixCode=7613, tixPool="b";
+insert into tickets set shoId = 503, tixCode=1233, tixPool="b";
+insert into tickets set shoId = 503, tixCode= 550, tixPool="b";
+insert into tickets set shoId = 503, tixCode=1440, tixPool="b";
+insert into tickets set shoId = 503, tixCode=9962, tixPool="b";
+insert into tickets set shoId = 503, tixCode=8672, tixPool="b";
+insert into tickets set shoId = 503, tixCode=2344, tixPool="b";
+
+insert into tickets set shoId = 503, tixCode=2222, tixPool="w";
+insert into tickets set shoId = 503, tixCode=2444, tixPool="w";
+insert into tickets set shoId = 503, tixCode=9585, tixPool="w";
+insert into tickets set shoId = 503, tixCode=8557, tixPool="w";
+insert into tickets set shoId = 503, tixCode=4584, tixPool="w";
+insert into tickets set shoId = 503, tixCode=2345, tixPool="w";
+insert into tickets set shoId = 503, tixCode= 159, tixPool="w";
+insert into tickets set shoId = 503, tixCode=4844, tixPool="w";
+insert into tickets set shoId = 503, tixCode=1713, tixPool="w";
+insert into tickets set shoId = 503, tixCode=2044, tixPool="w";
+
+insert into tickets set shoId = 504, tixCode=1312, tixPool="b";
+insert into tickets set shoId = 504, tixCode=3156, tixPool="b";
+insert into tickets set shoId = 504, tixCode=4413, tixPool="b";
+insert into tickets set shoId = 504, tixCode=7613, tixPool="b";
+insert into tickets set shoId = 504, tixCode=1233, tixPool="b";
+insert into tickets set shoId = 504, tixCode= 550, tixPool="b";
+insert into tickets set shoId = 504, tixCode=1440, tixPool="b";
+insert into tickets set shoId = 504, tixCode=9962, tixPool="b";
+insert into tickets set shoId = 504, tixCode=8672, tixPool="b";
+insert into tickets set shoId = 504, tixCode=2344, tixPool="b";
+
+insert into tickets set shoId = 504, tixCode=2222, tixPool="w";
+insert into tickets set shoId = 504, tixCode=2444, tixPool="w";
+insert into tickets set shoId = 504, tixCode=9585, tixPool="w";
+insert into tickets set shoId = 504, tixCode=8557, tixPool="w";
+insert into tickets set shoId = 504, tixCode=4584, tixPool="w";
+insert into tickets set shoId = 504, tixCode=2345, tixPool="w";
+insert into tickets set shoId = 504, tixCode= 159, tixPool="w";
+insert into tickets set shoId = 504, tixCode=4844, tixPool="w";
+insert into tickets set shoId = 504, tixCode=1713, tixPool="w";
+insert into tickets set shoId = 504, tixCode=2044, tixPool="w";
+
+
+
+# Insert some starter GA tickets... (use htx-mktix to generate tickets)
+insert into tickets set shoId = 701, tixCode=1312, tixPool="b";
+insert into tickets set shoId = 701, tixCode=3156, tixPool="b";
+insert into tickets set shoId = 701, tixCode=4413, tixPool="b";
+insert into tickets set shoId = 701, tixCode=7613, tixPool="b";
+insert into tickets set shoId = 701, tixCode=1233, tixPool="b";
+insert into tickets set shoId = 701, tixCode= 550, tixPool="b";
+insert into tickets set shoId = 701, tixCode=1440, tixPool="b";
+insert into tickets set shoId = 701, tixCode=9962, tixPool="b";
+insert into tickets set shoId = 701, tixCode=8672, tixPool="b";
+insert into tickets set shoId = 701, tixCode=2344, tixPool="b";
+
+insert into tickets set shoId = 701, tixCode=2222, tixPool="w";
+insert into tickets set shoId = 701, tixCode=2444, tixPool="w";
+insert into tickets set shoId = 701, tixCode=9585, tixPool="w";
+insert into tickets set shoId = 701, tixCode=8557, tixPool="w";
+insert into tickets set shoId = 701, tixCode=4584, tixPool="w";
+insert into tickets set shoId = 701, tixCode=2345, tixPool="w";
+insert into tickets set shoId = 701, tixCode= 159, tixPool="w";
+insert into tickets set shoId = 701, tixCode=4844, tixPool="w";
+insert into tickets set shoId = 701, tixCode=1713, tixPool="w";
+insert into tickets set shoId = 701, tixCode=2044, tixPool="w";
+
+
+insert into tickets set shoId = 702, tixCode=7372, tixPool="b";
+insert into tickets set shoId = 702, tixCode=3357, tixPool="b";
+insert into tickets set shoId = 702, tixCode=2413, tixPool="b";
+insert into tickets set shoId = 702, tixCode=2613, tixPool="b";
+insert into tickets set shoId = 702, tixCode=1223, tixPool="b";
+insert into tickets set shoId = 702, tixCode= 520, tixPool="b";
+insert into tickets set shoId = 702, tixCode=1340, tixPool="b";
+insert into tickets set shoId = 702, tixCode=9462, tixPool="b";
+insert into tickets set shoId = 702, tixCode=8652, tixPool="b";
+insert into tickets set shoId = 702, tixCode=2344, tixPool="b";
+
+insert into tickets set shoId = 702, tixCode=2122, tixPool="w";
+insert into tickets set shoId = 702, tixCode=2414, tixPool="w";
+insert into tickets set shoId = 702, tixCode=9185, tixPool="w";
+insert into tickets set shoId = 702, tixCode=8527, tixPool="w";
+insert into tickets set shoId = 702, tixCode=4484, tixPool="w";
+insert into tickets set shoId = 702, tixCode=2365, tixPool="w";
+insert into tickets set shoId = 702, tixCode= 509, tixPool="w";
+insert into tickets set shoId = 702, tixCode=4834, tixPool="w";
+insert into tickets set shoId = 702, tixCode=1133, tixPool="w";
+insert into tickets set shoId = 702, tixCode=2144, tixPool="w";
+
+
+insert into tickets set shoId = 703, tixCode= 553, tixPool="b";
+insert into tickets set shoId = 703, tixCode=1444, tixPool="b";
+insert into tickets set shoId = 703, tixCode=9965, tixPool="b";
+insert into tickets set shoId = 703, tixCode=8676, tixPool="b";
+insert into tickets set shoId = 703, tixCode=2347, tixPool="b";
+
+insert into tickets set shoId = 703, tixCode=2385, tixPool="w";
+insert into tickets set shoId = 703, tixCode= 199, tixPool="w";
+insert into tickets set shoId = 703, tixCode=4844, tixPool="w";
+insert into tickets set shoId = 703, tixCode=1133, tixPool="w";
+insert into tickets set shoId = 703, tixCode=2024, tixPool="w";
+
+
+
+# Tickets for timed shows
 insert into tickets set shoId = 1, tixCode=1312, tixPool="b";
 insert into tickets set shoId = 1, tixCode=3156, tixPool="b";
 insert into tickets set shoId = 1, tixCode=4413, tixPool="b";
@@ -971,5 +1173,101 @@ insert into tickets set shoId = 94, tixCode=1255, tixPool="b";
 insert into tickets set shoId = 94, tixCode=3713, tixPool="b";
 insert into tickets set shoId = 94, tixCode=7713, tixPool="b";
 insert into tickets set shoId = 94, tixCode=6778, tixPool="b";
+
+#
+# Dummy transactions - web - 2000 series
+#
+
+# web, one REG
+insert into charges set trnid=2001,
+    chgId=1,
+    chgType="Charge",
+    chgDuplicateMode=true,
+    chgRequestAmount=1500,
+    chgAmount=1500,
+    chgApprovalCode="000013",
+    chgBatchNum="000104",
+    chgCardType="Mastercard",
+    chgCommercialCardResponseCode="X",
+    chgExpDate="1212",
+    chgMaskedAcctNum="XXXXXXXXXXXX1234",
+    chgProcessorResponse="OK",
+    chgResponseCode=0,
+    chgTransactionID="000000000001",
+    chgAcctNumSource=" ",
+    chgAcctNumHash="0123456789ABCDEF0123456789ABCDEF",
+    chgComment="Test data inserted by script";
+insert into sales set trnId=2001, salType='prd', salName="Regular Admission",
+    salCost=1500, salPaid=1500, salIsTicket=true, salIsTimed=true, 
+    salPickupCount=1, salQuantity=1;
+insert into transactions set trnId=2001,
+    trnPhase='z', trnUser='testdata', trnMod='script',
+    trnStation='W', trnPickupCode=123456789, trnRemoteAddr='255.0.0.13',
+    trnEmail='test@hauntix.bix', trnNote='inserted by test loader';
+update tickets set salId=1, tixState="Sold" where tixId=31;
+
+# web, two REG, one VIP
+insert into charges set trnid=2011,
+    chgId=11,
+    chgType="Charge",
+    chgDuplicateMode=true,
+    chgRequestAmount=5000,
+    chgAmount=5000,
+    chgApprovalCode="000013",
+    chgBatchNum="000104",
+    chgCardType="Mastercard",
+    chgCommercialCardResponseCode="X",
+    chgExpDate="1212",
+    chgMaskedAcctNum="XXXXXXXXXXXX1234",
+    chgProcessorResponse="OK",
+    chgResponseCode=0,
+    chgTransactionID="000000000047",
+    chgAcctNumSource=" ",
+    chgAcctNumHash="0123456789ABCDEF0123456789ABCDEF",
+    chgComment="Test data inserted by script";
+insert into sales set trnId=2011, salType='prd', salName="Regular Admission",
+    salCost=1500, salPaid=1500, salIsTicket=true, salIsTimed=true, 
+    salPickupCount=1, salQuantity=2;
+insert into sales set trnId=2011, salType='prd', salName="VIP Admission",
+    salCost=2000, salPaid=2000, salIsTicket=true, salIsTimed=true, 
+    salPickupCount=1,salQuantity=1;
+insert into transactions set trnId=2011,
+    trnPhase='z', trnUser='testdata', trnMod='script',
+    trnStation='W', trnPickupCode=123456789, trnRemoteAddr='255.0.0.13',
+    trnEmail='test@hauntix.bix', trnNote='inserted by test loader';
+update tickets set salId=1, tixState="Sold" where tixId=11;
+update tickets set salId=1, tixState="Sold" where tixId=12;
+update tickets set salId=2, tixState="Sold" where tixId=31;
+
+# web, four REG
+insert into charges set trnid=2012,
+    chgId=12,
+    chgType="Charge",
+    chgDuplicateMode=true,
+    chgRequestAmount=6000,
+    chgAmount=6000,
+    chgApprovalCode="000017",
+    chgBatchNum="000104",
+    chgCardType="Mastercard",
+    chgCommercialCardResponseCode="Y",
+    chgExpDate="1111",
+    chgMaskedAcctNum="XXXXXXXXXXXX5678",
+    chgProcessorResponse="OK",
+    chgResponseCode=0,
+    chgTransactionID="000000000048",
+    chgAcctNumSource=" ",
+    chgAcctNumHash="ABC0123456789ABCDEF0123456789ABC",
+    chgComment="Test data inserted by script";
+insert into sales set trnId=2012, salType='prd', salName="Regular Admission",
+    salCost=1500, salPaid=1500, salIsTicket=true, salIsTimed=true, 
+    salPickupCount=1,salQuantity=4;
+insert into transactions set trnId=2012,
+    trnPhase='z',trnUser='testdata',trnMod='script',
+    trnStation='W',trnPickupCode=998877665,trnRemoteAddr='255.0.0.17',
+    trnEmail='bogus@hauntix.bix',trnNote='inserted by test loader';
+update tickets set salId=3,tixState="Sold" where tixId=13;
+update tickets set salId=3,tixState="Sold" where tixId=14;
+update tickets set salId=3,tixState="Sold" where tixId=15;
+update tickets set salId=3,tixState="Sold" where tixId=16;
 
 

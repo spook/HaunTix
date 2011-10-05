@@ -50,6 +50,7 @@ sub new {
 #
 sub fill {
     my $this = shift;
+    my $htx = $this->{htx};
 
     $this->Label(
         -text => "Enter amount tended and press payment type.\n"
@@ -62,31 +63,41 @@ sub fill {
         -font    => $FONT_BG,
         -command => sub {$this->process_cash();}
     )->grid(-row => 1, -column => 0, -sticky => 'nsew');
+    $htx->{mw}->bind('<Alt-Key-c><Key-a>' => sub {$this->process_cash});
+
     $this->{"btn_check"} = $this->Button(
         -text    => 'Check',
         -font    => $FONT_BG,
         -command => sub {$this->process_check();}
     )->grid(-row => 1, -column => 1, -sticky => 'nsew');
+    $htx->{mw}->bind('<Alt-Key-c><Key-h>' => sub {$this->process_check});
     $this->{"btn_cash"} = $this->Button(
         -text    => 'CC',
         -font    => $FONT_BG,
         -command => sub {$this->process_cc();}
     )->grid(-row => 1, -column => 2, -sticky => 'nsew');
+    $htx->{mw}->bind('<Alt-Key-c><Key-c>' => sub {$this->process_cc});
     $this->Button(
         -text    => '$20',
         -font    => $FONT_BG,
         -command => sub {$this->process_cash(2000);}
     )->grid(-row => 2, -column => 0, -sticky => 'nsew');
+    $htx->{mw}->bind('<Alt-Key-c><Key-2>' => sub {$this->process_cash(2000)});
     $this->Button(
         -text    => '$50',
         -font    => $FONT_BG,
         -command => sub {$this->process_cash(5000);}
     )->grid(-row => 2, -column => 1, -sticky => 'nsew');
+    $htx->{mw}->bind('<Alt-Key-c><Key-5>' => sub {$this->process_cash(5000)});
     $this->Button(
         -text    => '$100',
         -font    => $FONT_BG,
         -command => sub {$this->process_cash(10000);}
     )->grid(-row => 2, -column => 2, -sticky => 'nsew');
+    $htx->{mw}->bind('<Alt-Key-c><Key-1>' => sub {$this->process_cash(10000)});
+
+    # Bind just Alt-Key-C so it doesn't trigger a non-modified <Key-C> handler
+    $htx->{mw}->bind('<Alt-Key-c>' => sub {});
 
     return $this;
 }
@@ -106,7 +117,6 @@ sub process_cash {
     $amt ||= cent($nums->get_amt)
             || cent($nums->get_tot)
             || ($nums->get_chg() < 0 ? cent(-$nums->get_chg): 0);
-
     return $nums->set_msg("Bad Amount: $amt", 3000)
         if $amt !~ m/^\d+$/;
 
@@ -276,7 +286,7 @@ sub _watch_ccproc {
     $chg->parse_proc($dc->get_output);
     my $code = $chg->rcode;
     my $desc = $chg->rdesc;
-    if ($code eq "000") {
+    if ($code eq "000") {       ### TODO: URGENT *** is it 0 or "000" - get consistent!
 
         # Approved
         $pb->value(0);  # Set progress bar back down

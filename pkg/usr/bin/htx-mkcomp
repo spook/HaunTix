@@ -1,0 +1,239 @@
+#!/usr/bin/perl -w
+#
+# Command-line interface to generate and load tickets
+#
+
+### TODO:
+#  Add -g --gift-certificate to generate a gift cert PDF file with the pcode on it
+#  Add -o --output-file to specify the gift cert filename 
+#  Add -m --mailto to automatically email the pickup code as text, and
+#        the gift cert PDF if it was generated
+
+use strict;
+use warnings;
+use lib '../lib';
+use Config::Std;
+use Getopt::Long qw(:config no_ignore_case);
+use Pod::Usage;
+use Term::Emit qw/:all/;
+use htx;
+use htx::show;
+use htx::ticket;
+use htx::transaction;
+
+my $opts = {};
+GetOptions(
+    $opts,                  "help|h",              "config-file|c=s", "quantity|n=i@",
+    "item-name|i=s@",       "regular-tickets|R=i", "vip-tickets|Q=i", "ticket-note|t=s",
+    "transaction-note|T=s", "webdb|w",             "verbose|v"
+) or pod2usage(2);
+pod2usage(1) if $opts->{help};
+my $pool = $opts->{pool} || $TIX_POOL_BOOTH;
+die "*** --pool must be '$TIX_POOL_BOOTH' or '$TIX_POOL_WEB'\n"
+    if ($pool ne $TIX_POOL_BOOTH) && ($pool ne $TIX_POOL_WEB);
+$opts->{'item-name'} ||= [];
+$opts->{'quantity'}  ||= [];
+
+if ($opts->{'regular-tickets'}) {
+    push @{$opts->{'item-name'}}, 'Regular Admission';
+    push @{$opts->{'quantity'}},  int($opts->{'regular-tickets'});
+}
+if ($opts->{'vip-tickets'}) {
+    push @{$opts->{'item-name'}}, 'VIP Admission';
+    push @{$opts->{'quantity'}},  int($opts->{'vip-tickets'});
+}
+die "*** items and quantities must be specified\n"
+    if !@{$opts->{'item-name'}} && !@{$opts->{'quantity'}};
+
+# Good random seed
+srand(time ^ $$ ^ unpack "%L*", `ps axww | gzip -f`);
+
+# Globals & config
+emit "Loading configuration" if $opts->{verbose};
+my $htx = {opts => $opts};
+read_config $opts->{'config-file'} || $CONFIG_FILE => $htx->{cfg};
+my $cfg = $htx->{cfg};
+emit_ok if $opts->{verbose};
+
+# Database setup
+init_db($htx);
+my $db = $htx->{db};
+
+# Build transaction
+emit "Creating transaction" if $opts->{verbose};
+my $trn = htx::transaction->new(
+    -htx           => $htx,
+    -trnUser       => $ENV{USER},
+    -trmMOD        => "auto",
+    -trnRemoteAddr => $ENV{REMOTE_ADDR} || "--n/a--",
+    -trnEmail      => "--n/a--",
+    -trnStation    => $opts->{webdb}? uc($cfg->{web}->{station_id}) : uc($cfg->{pos}->{station_id}),
+    -trnNote       => $opts->{'transaction-note'} || "Comp by $ENV{USER}",
+);
+exit emit_error {-reason => $trn->error} if $db->error;
+emit_ok if $opts->{verbose};
+
+# index shows by name for easier lookup
+### TODO: Note - this method won't work with timed ticketing!!!
+emit "Indexing shows" if $opts->{verbose};
+my @shows     = htx::show::all_shows($htx);
+my $shownames = {};
+foreach my $show (@shows) {
+    $shownames->{lc $show->{shoName}} = $show;
+}
+emit_ok if $opts->{verbose};
+
+# Add items (tickets) to the sale; this reserves the tickets
+#   Verify the requested shows as we do this.
+emit "Reserving tickets" if $opts->{verbose};
+
+my $i          = 0;
+my $ntix       = 0;
+my $total_cost = 0;
+foreach my $itmName (@{$opts->{'item-name'}}) {
+    my $qty = $opts->{'quantity'}->[$i++] || 0;
+    next if !$qty;
+    next if !$itmName;
+    my $show = $shownames->{lc $itmName};
+    if (!$show) {
+        $trn->cancel;
+        my $t0err = $trn->error() || "Transaction $trn->{trnId} cancelled.";
+        exit emit_error {-reason => "Cannot find the show named '$itmName'.  $t0err"};
+    }
+    my $item = {
+        trnId        => $trn->{trnId},
+        show         => $show,
+        itmType      => "prd",                                              ### TODO: Use constant
+        itmName      => $show->{shoName},
+        itmCost      => $show->{shoCost},
+        itmPaid      => 0,
+        itmIsTaxable => 0,
+        itmIsTicket  => 1,
+        itmIsTimed   => $show->{shoIsTimed},
+        tixPool      => $opts->{webdb} ? $TIX_POOL_WEB : $TIX_POOL_BOOTH,
+    };
+    $total_cost += $show->{shoCost};
+    $trn->add_item($item, $qty);
+    $ntix += $qty;
+
+    if ($trn->error) {
+        my $t1err = $trn->error;
+        $trn->cancel;
+        my $t0err = $trn->error() || "Transaction $trn->{trnId} cancelled.";
+        exit emit_error {
+            -reason => "Unable to add show '$itmName' to the transaction: $t1err, $t0err"
+        };
+    }
+}
+
+# Add ticket note
+if ($opts->{'ticket-note'}) {
+    foreach my $tix ($trn->tickets()) {
+        $tix->{tixNote} = $opts->{'ticket-note'};
+        $tix->save;
+    }
+}
+
+emit_ok if $opts->{verbose};
+
+# Automatic discounts
+emit "Applying full discount" if $opts->{verbose};
+my $item = {
+    trnId        => $trn->{trnId},
+    show         => undef,
+    itmType      => "dsc",              ### TODO: Use constant
+    itmName      => '100% Discount',    ### TODO: get from d/b
+    itmCost      => -10000,
+    itmMethod    => "Percent",
+    itmIsTaxable => 0,
+    itmIsTicket  => 0,
+    itmIsTimed   => 0,
+    tixPool      => undef,
+};
+$trn->add_item($item, $ntix);
+if ($trn->error) {
+    my $t1err = $trn->error;
+    $trn->cancel;
+    my $t0err = $trn->error() || "Transaction $trn->{trnId} cancelled.";
+    exit emit_error {-reason => "Unable to apply discount to the transaction: $t1err, $t0err"};
+}
+
+$trn->fullcomp(1);
+emit_ok if $opts->{verbose};
+
+emit "Completing transaction" if $opts->{verbose};
+$trn->retally();
+$trn->phase_check();
+$trn->complete();
+if ($trn->error) {
+    my $t1err = $trn->error;
+    $trn->cancel;
+    my $t0err = $trn->error() || "Transaction $trn->{trnId} cancelled.";
+    exit emit_error {-reason => "Unable to complete the transaction: $t1err, $t0err"};
+}
+emit_ok if $opts->{verbose};
+
+print "Pickup Code " . $trn->fmtpickup() . "\n";
+if ($opts->{verbose}) {
+    foreach my $tix (@{$trn->{tickets}}) {
+        print "  Ticket " . $tix->tixno() . "\n";
+    }
+}
+
+# Send email
+
+exit 0;
+
+# Connect to the database
+sub init_db {
+    my $htx   = shift;
+    my $opts  = $htx->{opts};
+    my $dbloc = $opts->{webdb} ? $htx->{cfg}->{dbweb} : $htx->{cfg}->{db};
+    emit "Connecting to database at $dbloc->{host}" if $opts->{verbose};
+    my $db = new htx::db;
+    $htx->{db} = $db;
+    exit emit_error {-reason => $db->error} if $db->error;
+
+    $db->connect($dbloc);
+    exit emit_error {-reason => $db->error} if $db->error;
+
+    $db->setup;
+    exit emit_error {-reason => $db->error} if $db->error;
+
+    return emit_ok if $opts->{verbose};
+}
+
+__END__
+
+=head1 NAME
+
+htx-mkcomp - HaunTix Free Tickets Generator
+
+=head1 SYNOPSIS
+
+ htx-mkcomp [options]
+
+ Options:
+  -h    --help              Usage summary
+  -c    --config-file       Alternate config file
+  -n    --quantity          Number of tickets (required, repeatable)
+  -i    --item-name         Item name/show name (required, repeatable)
+  -R    --regular-tickets   Equivalent to -i "Regular Admission" -n ...
+  -Q    --vip-tickets       Equivalent to -i "VIP Admission" -n ...
+  -t    --ticket-note       Short note to put on each ticket
+  -T    --transaction-note  Brief comment for the transaction record
+  -w    --webdb             Use web database
+  -v    --verbose           Verbose output
+
+=head1 DESCRIPTION
+
+Creates transactions with sales of tickets that are fully comp'd (free),
+and emits the pickup codes for the transaction.  This utility is used
+wheh you need to generating pickup codes to give out for promotionals,
+awards, etc.
+
+Example:
+  htx-mkcomp -i "Regular Admission" -n 2 -i "VIP Admission" -n 4 \
+        -t "Welcome Military Winner!" -T "KAFA contest"
+
+=cut

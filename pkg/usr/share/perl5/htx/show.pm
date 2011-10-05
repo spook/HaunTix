@@ -11,7 +11,7 @@ package htx::show;
   use htx;
   use htx::ticket;
   use Term::Emit qw/:all/;
-  my @COLS = qw/shoTime shoSellUntil shoClass shoCost shoCapBoo shoCapWeb shoName/;
+  my @COLS = qw/shoTime shoIsTimed shoSellUntil shoClass shoCost shoCapBoo shoCapWeb shoName/;
   my $DEBUG = $ENV{'HTX_DEBUG'} || 0;
   our $ERR = q{};
 
@@ -48,16 +48,22 @@ sub availables {
 	my $shoClass = $cargs{shoclass} || "REG"; ### TODO: constants for this
 	my $tixPool  = $cargs{tixpool}  || $TIX_POOL_BOOTH;
 	my $tixState = $cargs{tixstate} || $TIX_STATE_IDLE;
+    my $shoIsTimed = $cargs{shoistimed} || undef;   # tri-state: undef=either, false=GA, true=timed
 	my $db  = $htx->{db};
 
+    my $timedsql = q{};
+    if (defined $shoIsTimed) {
+        $timedsql = " AND shoIsTimed = " . ($shoIsTimed? "true" : "false");
+    }
 	my $sql = "SELECT o.shoId,count(t.shoId) as count,"
             . join(q{,}, map {"o.$_"} @COLS)
             . "  FROM shows o"
             . "  LEFT OUTER JOIN tickets t"
             . "    ON t.shoid = o.shoid"
-            . "     AND t.tixState = " . $db->quote($tixState)
-            . "     AND t.tixPool  = " . $db->quote($tixPool)
-            . " WHERE o.shoClass = "   . $db->quote($shoClass)
+            . "   AND t.tixState = " . $db->quote($tixState)
+            . "   AND t.tixPool  = " . $db->quote($tixPool)
+            . $timedsql
+            . " WHERE o.shoClass = " . $db->quote($shoClass)
             . " GROUP BY o.shoId ORDER BY o.shoTime;";
     emit_text "SQL = $sql" if $DEBUG;
 	my $recs = $db->select($sql);
@@ -88,6 +94,7 @@ sub new {
         count        => $cargs{count}     || 0,   #NOT IN D/B: count of available tickets for the show
         shoId        => $cargs{shoid}     || 0,   #int not null unique auto_increment primary key,
         shoTime      => $cargs{shotime}   || q{}, #timestamp default 0 comment "When show starts",
+        shoIsTimed   => $cargs{shoistimed}   || q{}, #boolean default false comment "Is this a timed-entry show?"
         shoSellUntil => $cargs{shoselluntil} || q{}, #time default "0:20:00" comment "Allowed duration past start of show, before sales close",
         shoClass     => $cargs{shoclass}  || q{}, #varchar(8) comment "Class of show: REG, VIP, etc",
         shoCost      => $cargs{shocost}   || 0,   #int not null default 0 comment "unit: cents; Normal cost of this class of show on this date & time",

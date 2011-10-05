@@ -58,12 +58,17 @@ sub fill {
 # Cashier History (put under reports?)
 # Cashier Closeout
 
+### TODO: table driven, fill the funcs in a loop, index a..z for key bindings
+### TODO:  use handy mnemonics for function key bindings, like Full Comp is alt-f-c?
+
     $this->{"btn_full_comp"} = 
     $this->Button(-text    => "Full\nComp",
                   -font    => $FONT_MD,
                   -command => sub {$this->do_full_comp},
                   -state   => 'disabled',
                  )->grid(-row => 0, -column => 0, -sticky => 'nsew');
+    $htx->{mw}->bind('<Alt-Key-f><Key-a>' => sub {$this->do_full_comp});
+
     $this->{"btn_lookup_tix"} = 
     $this->Button(-text    => "Lookup\nTicket",
                   -font => $FONT_MD,
@@ -88,6 +93,8 @@ sub fill {
                   -command => sub {$this->do_cancel_sale},
                   -state   => 'disabled',
                  )->grid(-row => 0, -column => 4, -sticky => 'nsew');
+    $htx->{mw}->bind('<Alt-Key-f><Key-e>' => sub {$this->do_cancel_sale});
+
     $this->{"btn_reports"} = 
     $this->Button(-text    => "Reports",
                   -font => $FONT_MD,
@@ -135,6 +142,7 @@ sub fill {
                   -font => $FONT_MD,
                   -command => sub {$this->do_quit},
                  )->grid(-row => 1, -column => 5, -sticky => 'nsew');
+    $htx->{mw}->bind('<Alt-Key-f><Key-q>' => sub {$this->do_quit});
 
     return $this;
 }

@@ -284,12 +284,13 @@ sub batch_settle {
 }
 
 #
-# Common fn to post and parse the response
+# Common function to post and parse the response
 #
 sub _cc_post_and_parse {
     my ($htx, $ac, $subdat) = @_;
     my $url = URI->new($htx->{cfg}->{$ac}->{url});
     $url->query_form(%$subdat);
+
     my $rstr = LWP::Simple::get "$url";
     return undef if !defined $rstr;
 

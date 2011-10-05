@@ -8,60 +8,87 @@ use lib '../lib';
 use Config::Std;
 use Getopt::Long;
 use Pod::Usage;
+use Term::Emit qw/:all/;
 use Time::HiRes qw/gettimeofday tv_interval/;
 use htx;
-use htx::pos_db;
 use htx::show;
 use htx::ticket;
 
 my $opts = {};
-GetOptions ($opts, "help|h",
-                   "config-file|c=s",
-                   "quantity|n=s",
-                   "pool|p=s",
-                   "showid|s=s",
-                   "verbose|v") or pod2usage(2);
+GetOptions($opts, 
+            "help|h",
+            "config-file|c=s",
+            "quantity|n=s",
+            "pool|p=s",
+            "showid|s=s",
+            "verbose|v",
+            "webdb|w",)
+    or pod2usage(2);
 pod2usage(1) if $opts->{help};
-my $quantity = int($opts->{quantity}||0);
+my $quantity = int($opts->{quantity} || 0);
 die "*** Positive integer --quantity required\n" if $quantity <= 0;
 my $pool = $opts->{pool} || $TIX_POOL_BOOTH;
 die "*** --pool must be '$TIX_POOL_BOOTH' or '$TIX_POOL_WEB'\n"
     if ($pool ne $TIX_POOL_BOOTH) && ($pool ne $TIX_POOL_WEB);
-my $shoId = int($opts->{showid}||0);
+my $shoId = int($opts->{showid} || 0);
 die "*** Valid --showid required\n" if $shoId <= 0;
 
 # Good random seed
-srand (time ^ $$ ^ unpack "%L*", `ps axww | gzip -f`);
+srand(time ^ $$ ^ unpack "%L*", `ps axww | gzip -f`);
 
 # Globals & config
-my $htx = {};
-read_config $opts->{'config-file'}||$CONFIG_FILE => $htx->{cfg};
+emit "Loading configuration" if $opts->{verbose};
+my $htx = {opts => $opts};
+read_config $opts->{'config-file'} || $CONFIG_FILE => $htx->{cfg};
+emit_ok if $opts->{verbose};
 
 # Database setup
-connect_db($htx);
-print "Connected to database\n" if $opts->{verbose};
+init_db($htx);
 
 # Does this show exist?
+emit "Checking show $shoId" if $opts->{verbose};
 my $show = htx::show->load(-htx => $htx, -shoId => $shoId);
-die "*** Could not load show # $shoId - does it exist?\n\t" . $show->error . "\n"
+exit emit_fail {reason => "Show # $shoId does not exist or can't load: " . $show->error}
     if $show->error;
-print "Valid show ID\n" if $opts->{verbose};
+emit_ok if $opts->{verbose};
 
 # Generate new tickets
+emit "Generating tickets" if $opts->{verbose};
+
 my $t0 = [gettimeofday];
-for (1..$quantity) {
-    my $tix = new htx::ticket(-htx => $htx,
-                              -shoId => $shoId,
-                              -tixPool => $pool);
-    die "*** Error creating ticket: " . $tix->error()
+for my $i (1 .. $quantity) {
+    my $tix = new htx::ticket(
+        -htx     => $htx,
+        -shoId   => $shoId,
+        -tixPool => $pool
+    );
+    exit emit_fail {reason => "Error creating ticket: " . $tix->error()}
         if $tix->error;
-    print $tix->tixno()."\n"
-        if $opts->{verbose};
+    emit_text "($i/$quantity) Ticket ".$tix->tixno() if $opts->{verbose};
 }
-my $elapsed = tv_interval ( $t0, [gettimeofday]);
-print "Elapsed time $elapsed seconds\n" if $opts->{verbose};
+my $elapsed = tv_interval($t0, [gettimeofday]);
+emit_done {reason => "Elapsed time $elapsed seconds"} if $opts->{verbose};
 
 exit 0;
+
+# Initialize the database
+sub init_db {
+    my $htx   = shift;
+    my $opts  = $htx->{opts};
+    my $dbloc = $opts->{webdb} ? $htx->{cfg}->{dbweb} : $htx->{cfg}->{db};
+    emit "Connecting to database at $dbloc->{host}" if $opts->{verbose};
+    my $db = new htx::db;
+    $htx->{db} = $db;
+    exit emit_error {-reason => $db->error} if $db->error;
+
+    $db->connect($dbloc);
+    exit emit_error {-reason => $db->error} if $db->error;
+
+    $db->setup;
+    exit emit_error {-reason => $db->error} if $db->error;
+
+    return emit_ok;
+}
 
 __END__
 
@@ -79,6 +106,7 @@ htx-mktix - HaunTix Ticket generator
   -n    --quantity      Number of tickets to generate - required
   -p    --pool          Ticket pool: b for booth, or w for web. Defaults to 'b'
   -s    --showid        Show numer (shoId in database) - required
+  -w    --webdb         Use database specified by web definitions
   -v    --verbose       Verbose output
 
 =head1 DESCRIPTION

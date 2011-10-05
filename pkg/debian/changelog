@@ -1,3 +1,10 @@
+hauntix (0.6) unstable; urgency=low
+
+  * Significant changes for on-line (web) ticket ordering and pickup code
+    support.
+
+ -- Uncle Spook <15347500+spook@users.noreply.github.com>  Mon, 01 Oct 2011 13:13:13 -0600
+
 hauntix (0.5) unstable; urgency=low
 
   * Common modules updated for web subsystem.

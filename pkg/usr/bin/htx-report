@@ -1,6 +1,6 @@
 #!/usr/bin/perl -w
 #
-# Command-line interface to generate and load tickets
+# Reporting utility
 #
 use strict;
 use warnings;

@@ -205,7 +205,8 @@ sub release_expired_holds {
 }
 
 # Class-wide method:
-# Release all tickets associated with a sale line
+# Release all tickets associated with a sale line.
+#  Does NOT check if the ticket is voided or already used, etc...
 #  Returns the error string, does not set $ERR
 sub release_tickets {
     emit __PACKAGE__ . "::release_tickets()" if $DEBUG;
@@ -554,4 +555,14 @@ sub print_ticket_format_default {
     $drv->submit;
 }
 
+sub TO_JSON {
+    my $this = shift;
+    my $o = {};
+    foreach my $k (keys %$this) {
+        $o->{$k} = $this->{$k} if $k =~ m/^tix/ || $k =~ m/Id$/;
+    }
+    return $o;
+}
+
 1;
+

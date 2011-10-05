@@ -5,6 +5,8 @@
 #
 #-----------------------------------------------------------------------------
 
+### TODO: use constants for itmType's "prd", "upg", etc...
+
 use strict;
 use warnings;
 use htx::db;

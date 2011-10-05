@@ -22,6 +22,10 @@ my $COLS = 3;
 my $ROWS = 9;
 
 my @SHOWS;  # List of show objects
+my @KEYS = ('a'..'z', 'Z'); # for key bindings, Alt-i-letter
+
+my $TESTMODE = ($ENV{HTX_TEST}||q{}) =~ m/i/;
+my $TESTFILE = 'htx-pos-itms.t.out';
 
 #
 # Make a new items button panel
@@ -56,6 +60,10 @@ sub fill {
         $itmpos{$itm->{itmScreenPosition}} = $itm->{itmName};
     }
 
+    # Test output
+    open (F, '>', $TESTFILE) if $TESTMODE;
+    print F "[Items]\n" if $TESTMODE;
+
     # Display the buttons
     my $colwid = int(100 / $COLS);
     my $rowwid = int(100 / $ROWS);
@@ -65,31 +73,30 @@ sub fill {
         my $background  = $COLOR_BTN_NOP;
         my $borderwidth = 1;
         my @btncmd      = ();
+        my @binding     = ();
+        my $btntype     = q{};
         if (exists $itmpos{$i}) {
             my $itmnam = $itmpos{$i};
             $btntext     = $itmnam;
+            $btntype     = $htx->{items}->{$itmnam}->{itmType};
+            $btntype     = 'tix' if $btntype eq 'prd' && $htx->{items}->{$itmnam}->{itmIsTicket};
             $state       = 'normal';
             $borderwidth = 3;
             @btncmd      = (-command => sub {$this->process_item($itmnam);});
             $background
-                = (($htx->{items}->{$itmnam}->{itmType} eq 'prd')
-                    && $htx->{items}->{$itmnam}->{itmIsTicket})
-                ? $COLOR_BTN_TIX
-                : (($htx->{items}->{$itmnam}->{itmType} eq 'prd')
-                    && !$htx->{items}->{$itmnam}->{itmIsTicket})
-                ? $COLOR_BTN_MCH
-                : ($htx->{items}->{$itmnam}->{itmType} eq 'upg')
-                ? $COLOR_BTN_UPG
-                : ($htx->{items}->{$itmnam}->{itmType} eq 'dsc')
-                ? $COLOR_BTN_DSC
+                = $btntype eq 'tix'                 ? $COLOR_BTN_TIX
+                : $btntype eq 'prd' ? $COLOR_BTN_MCH
+                : $btntype eq 'upg' ? $COLOR_BTN_UPG
+                : $btntype eq 'dsc'            ? $COLOR_BTN_DSC
                 : $COLOR_BTN_NOP;
+            @binding = ("<Alt-Key-i><Key-$KEYS[$i]>", $btncmd[1]);
         }
         my $wantrow = int($i / $COLS);
         my $wantcol = $i % $COLS;
         my ($l, $r) = ($wantcol * $colwid, ($wantcol + 1) * $colwid - 1);
         my ($t, $b) = ($wantrow * $rowwid, ($wantrow + 1) * $rowwid - 1);
         $this->{"btn$i.wst"}
-            = $state;    # Normal state (to restore when we undim)
+            = $state;         # Normal state (to restore when we undim)
         $this->{"btn$i.wbg"}
             = $background;    # Normal bg color (to restore when we undim)
         $this->{"btn$i"} = $this->Button(
@@ -106,7 +113,19 @@ sub fill {
             -top    => ["%" . $t, 9],
             -bottom => ["%" . $b, 9]
             );
+        $htx->{mw}->bind(@binding) if @binding;
+
+        if ($TESTMODE) {
+            print F "ButtonText: $btntext\n";
+            print F "ButtonType: $btntype\n";
+            print F "ButtonState: $state\n";
+            print F "ButtonHotKey: " . ($binding[0] || q{}) . "\n";
+            print F "Button-$KEYS[$i]: $btntext\n";
+            print F "Name $btntext: $state\n";
+            print F "Code $btntext: $KEYS[$i]\n";
+        }
     }
+    close F if $TESTMODE;
 
     return $this;
 }
@@ -221,7 +240,7 @@ sub process_item {
         }
         foreach my $show (@SHOWS) {
             if ((lc($show->{shoName}) eq lc($item->{itmName}))
-             && (lc($show->{shoClass}) eq lc($item->{itmClass})) ) {
+             && (lc($show->{shoClass}) eq lc($item->{itmClass}))) {
                 # This is the show
                 $item->{show} = $show;
                 last;
@@ -229,7 +248,7 @@ sub process_item {
         }
         if (!$item->{show}) {
 ### TODO: Need better way to show this kind of error
-            $nums->set_msg("Could not find non-timed show for item itmName=$item->{itmName}");
+            $nums->set_msg("Could not find non-timed show for item class=$item->{itmClass} and name=$item->{itmName}");
             $item->{show} = undef;
             $mw->bell;
             return 0;
