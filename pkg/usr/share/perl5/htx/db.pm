@@ -60,6 +60,21 @@ sub do_sql {
     return q{};
 }
 
+sub delete {
+    my ($this, $stmt) = @_;
+    my $dbh = $this->{dbh};
+    $this->{err} = q{};
+    return $this->{err} = "Not a DELETE: $stmt"
+        if $stmt !~ m{^DELETE\s}i;
+
+    my $sth = $dbh->prepare($stmt);
+    return $this->{err} = "SQL statement preparation error: " . $sth->errstr()
+        if $sth->err();
+    return $this->{err} = "SQL statement execution error: " . $sth->errstr()
+        if !defined $sth->execute();
+    return q{};
+}
+
 sub disconnect {
     my $this = shift;
     my $dbh  = $this->{dbh};

@@ -77,9 +77,9 @@ insert into discounts set
   dscScreenPosition = 17;
 
 
-# General admission shows
-insert into shows set shoTime = "2011-09-30 19:30:00", shoClass = "REG", shoName="Regular Admission", shoCost = 1500, shoCapBoo = 25000, shoCapWeb = 25000, shoSellUntil = "947:20:00", shoId=1;
-insert into shows set shoTime = "2011-09-30 19:30:00", shoClass = "VIP", shoName="VIP Admission", shoCost = 2000, shoCapBoo = 25000, shoCapWeb = 25000, shoSellUntil = "947:20:00", shoId=2;
+#  AnyDay shows
+insert into shows set shoTime = "2011-09-30 19:30:00", shoClass = "REG", shoName="Regular Admission", shoCost = 1500, shoSellUntil = "947:20:00", shoId=1;
+insert into shows set shoTime = "2011-09-30 19:30:00", shoClass = "VIP", shoName="VIP Admission", shoCost = 2000, shoSellUntil = "947:20:00", shoId=2;
 
 # Insert some starter GA tickets.  Use htx-mktix to generate tickets for real.
 # 10 each of regular and VIP for booth and web.

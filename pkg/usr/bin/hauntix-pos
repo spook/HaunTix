@@ -3,6 +3,9 @@ use strict;
 use FindBin;
 use Config::Std;
 use DBI;
+use Fcntl qw/:DEFAULT :flock/;
+use Getopt::Long;
+use Pod::Usage;
 use Tk;
 use Tk::ROText;
 use utf8;
@@ -22,10 +25,21 @@ use htx::transaction;
 my $DEBUG = $ENV{'HTX-DEBUG'} || 0;
 
 # Good random seed
-srand (time ^ $$ ^ unpack "%L*", `ps axww | gzip -f`);
+srand (time ^ $$ ^ unpack "%L*", `ps axww | gzip -f`);  # TODO: read from /dev/urandom
 
-# Globals & config
-my $htx = {};    ### TODO: Make this an htx object
+# Globals
+my $opts = {};
+my $htx = {opts => $opts};
+#<<<
+GetOptions($opts,   "help|h",
+                    "config-file|c=s",
+                    "verbose|v",
+                    "webdb|w",
+           ) or pod2usage(2);
+#>>>
+pod2usage(1) if $opts->{help};
+
+# Config
 read_config $CONFIG_FILE => $htx->{cfg};
 
 # Database setup
@@ -40,6 +54,7 @@ die "*** Unable to create initial transaction: " . $htx->{trn}->error . "\n"
 
 # Setup and show the GUI
 layout_screen($htx);
+run_alone();
 my $func = $htx->{func};
 $func->dim_by_phase;
 MainLoop;
@@ -77,8 +92,43 @@ sub layout_screen {
     $htx->{info} = htx::pos_info->new($mw, $htx)->fill()->start();
     $htx->{info}->place(-x =>   0, -y => 477, @{$htx->{info}->{wantsize}});
     $htx->{func} = htx::pos_func->new($mw, $htx)->fill()->start();
-    $htx->{func}->place(-x =>   0, -y => 608, @{$htx->{func}->{wantsize}});
+    $htx->{func}->place(-x =>   0, -y => 608, @{$htx->{func}->{wantsize}});  # =< ->
 
     # Start a recurring updater for the info panel
     $mw->repeat(15000, sub {$htx->{info}->update()});
 }
+
+# Insure there's only one copy of us running on this system
+sub run_alone {
+    for (1..5) {
+        if (flock main::DATA, LOCK_EX | LOCK_NB) {
+            return;
+        }
+        sleep 1;
+    }
+    htx::pop_error::show($htx, "Another copy of ourselves is running.  Exiting this instance.\n",
+                         -exit => 5);
+}
+
+
+__END__
+
+=head1 NAME
+
+hauntix-pos - HaunTix Point-of-Sale application
+
+=head1 SYNOPSIS
+
+ hauntix-pos [options]
+
+ Options:
+  -c    --config-file   Alternate config file
+  -h    --help          Usage summary
+  -v    --verbose       Verbose output
+  -w    --webdb         Use database specified by web definitions
+
+=head1 DESCRIPTION
+
+Used in ticket booths to sell merchandise and tickets.
+
+=cut

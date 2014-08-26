@@ -1,3 +1,29 @@
+hauntix (0.8) unstable; urgency=low
+
+  * shoSellUntil changed to absolute timestamp.
+  * pos.warn_amount threshold; gives warning if ordering above this.
+
+ -- Uncle Spook <15347500+spook@users.noreply.github.com>  Tue, 28 May 2013 12:13:17 -0600
+
+hauntix (0.7) unstable; urgency=low
+
+  * Daily ticketing feature added.
+  * Added feature to not print receipts for cash-only sales.
+  * Added feature: reprint last receipt.
+  * Added feature: reprint last tickets.
+  * Added Transaction lookup feature, with reprint receipt/tickets subfunctions.
+  * Transaction & ticket void CLI utility added.
+  * Improved ticket & transaction void function on POS.
+  * Entry control keypad - backspace key added (requires Tk::NumKeypad 1.4+).
+  * Daily web tickets time removed; just date shown now.
+  * Only allow one copy of ourselves to run on a system (run_alone).
+  * More relevant stats reported in info panel.
+  * Show pickup code for last transaction in info panel.
+  * Make info panel update on newsale, in addition to every 15 seconds.
+  * Added badge check/use function.
+
+ -- Uncle Spook <15347500+spook@users.noreply.github.com>  Wed, 13 Oct 2012 15:02:17 -0600
+
 hauntix (0.6) unstable; urgency=low
 
   * Significant changes for on-line (web) ticket ordering and pickup code
@@ -17,8 +43,7 @@ hauntix (0.4) unstable; urgency=low
   * Timed-ticketing working well now.
   * Some restructuring for web-site subsystem.
 
- -- Uncle Spook <15347500+spook@users.noreply.github.com>  Mon, 09 Augl 2010 17:52:47 -0600
-
+ -- Uncle Spook <15347500+spook@users.noreply.github.com>  Mon, 09 Aug 2010 17:52:47 -0600
 
 hauntix (0.3) unstable; urgency=low
 

@@ -169,7 +169,7 @@ sub process_cc {
         $ccproc->deiconify;
         $ccproc->raise;
         $ccproc->{_canned}  = 0;
-        $ccproc->{_chg} = new htx::charge($htx);
+        $ccproc->{_chg} = new htx::charge(htx => $htx);
         $ccproc->{_chg}->comment($popup->get_info);
         $ccproc->{_chg}->amount_requested($popup->get_amt);
         $ccproc->{_chg}->dup_mode($popup->get_dup);
@@ -199,7 +199,7 @@ sub process_cc {
         )->pack;
         my $dup = $popup->get_dup? q{} : "-d ";
         my $amt = dol($popup->get_amt);
-        my $cmd
+        my $cmd # TODO: if web mode, use -w on ccproc cmd
             = $popup->get_track
             ? "htx-ccproc charge $dup -t '" . $popup->get_track . "' $amt"
             : "htx-ccproc charge $dup -a '"
@@ -287,6 +287,8 @@ sub _watch_ccproc {
     my $code = $chg->rcode;
     my $desc = $chg->rdesc;
     if ($code eq "000") {       ### TODO: URGENT *** is it 0 or "000" - get consistent!
+                                ### from parse, it's "000", but in d/b it's an int,
+                                ### so it gets stored as an int 0.
 
         # Approved
         $pb->value(0);  # Set progress bar back down
@@ -323,9 +325,16 @@ sub _watch_ccproc {
             if $cfg->{sound}->{enabled} 
             && -r $cfg->{sound}->{cc_approve};
     }
-    elsif ($code =~ m/^\d+$/) {
+    elsif ($code =~ m/^\d+\-\d+$/) {
 
-        # Denied
+        # Denied - Save to the database
+        $chg->trnid($trn->trnid);
+        $chg->save;
+    ### TODO:  what to do on $chg->error ? ********
+        print STDERR $chg->error . "\n"
+            if $chg->error;
+        
+        # Update display state
         $ccproc->{_stat}->configure(
             -text => "$desc\nCode $code",
             -fg   => $COLOR_RED,
@@ -339,6 +348,14 @@ sub _watch_ccproc {
             && -r $cfg->{sound}->{cc_deny};
     }
     else {
+        # Unknown response - Save charge to the database
+        $chg->trnid($trn->trnid);
+        $chg->save;
+    ### TODO:  what to do on $chg->error ? ********
+        print STDERR $chg->error . "\n"
+            if $chg->error;
+        
+        # Configure popup color etc
         if ($ccproc->{_canned}) {
             $ccproc->{_stat}->configure(
                 -text =>

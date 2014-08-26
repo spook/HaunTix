@@ -21,8 +21,12 @@ package htx::pos_db;
 #
 sub connect_db {
     my $htx = shift;
+    my $opts  = $htx->{opts};
+
     my $db = new htx::db;
-    $db->connect($htx->{cfg}->{db});
+    my $dbloc = $opts->{webdb} ? $htx->{cfg}->{dbweb} : $htx->{cfg}->{db};
+    print "Connecting to database at $dbloc->{host}\n" if $opts->{verbose};
+    $db->connect($dbloc);
     my $err = $db->error;
     die "*** $err\n" if $err;
     $htx->{db} = $db;
@@ -37,12 +41,15 @@ sub connect_db {
 sub load_items {
     my $htx = shift;
     my $db = $htx->{db};
+    $htx->{items} = [];
 
     # Products
-    my $products = $db->select("SELECT prdName,prdCost,prdIsTaxable,prdIsTicket,prdIsTimed,prdScreenPosition,prdClass FROM products;");
+    my $products = $db->select("SELECT prdName,prdCost,prdIsTaxable,prdIsTicket,prdIsTimed,prdIsDaily,prdIsNextAvail,prdScreenPosition,prdClass FROM products;");
     return $db->error if $db->error;
     foreach my $p (@$products) {
-        $htx->{items}->{$p->{prdName}} = {
+        my $pos = $p->{prdScreenPosition};
+        next unless defined $pos;
+        $htx->{items}->[$pos] = {
             itmName           => $p->{prdName},
             itmCost           => $p->{prdCost},
             itmClass          => $p->{prdClass},
@@ -50,6 +57,8 @@ sub load_items {
             itmIsTaxable      => $p->{prdIsTaxable},
             itmIsTicket       => $p->{prdIsTicket},
             itmIsTimed        => $p->{prdIsTimed},
+            itmIsDaily        => $p->{prdIsDaily},
+            itmIsNextAvail    => $p->{prdIsNextAvail},
             itmType           => "prd"
         };
     }
@@ -58,13 +67,17 @@ sub load_items {
     my $upgrades = $db->select("SELECT upgName,upgCost,upgScreenPosition FROM upgrades;");
     return $db->error if $db->error;
     foreach my $u (@$upgrades) {
+        my $pos = $u->{upgScreenPosition};
+        next unless defined $pos;
+
         my $cost = $u->{upgCost};
         if (!defined $cost) {
 
             # TODO: Lookup old and new product costs
             $cost = 1;    #*** TEMPORARY, set cost to 1 cent
         }
-        $htx->{items}->{$u->{upgName}} = {
+
+        $htx->{items}->[$pos] = {
             itmName           => $u->{upgName},
             itmCost           => $cost,
             itmScreenPosition => $u->{upgScreenPosition},
@@ -76,7 +89,9 @@ sub load_items {
     my $discounts = $db->select("SELECT dscName,dscMethod,dscAmount,dscClass,dscScreenPosition FROM discounts;");
     return $db->error if $db->error;
     foreach my $d (@$discounts) {
-        $htx->{items}->{$d->{dscName}} = {
+        my $pos = $d->{dscScreenPosition};
+        next unless defined $pos;
+        $htx->{items}->[$pos] = {
             itmName           => $d->{dscName},
             itmMethod         => $d->{dscMethod},   # FixedAmount, Percent, ...
             itmCost           => -$d->{dscAmount},  # cents or hundredths of percent off

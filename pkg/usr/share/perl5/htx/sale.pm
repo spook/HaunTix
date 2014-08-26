@@ -22,7 +22,7 @@ package htx::sale;
   our $SALE_TYPE_UPGRADE  = 'upg';
   our $SALE_TYPE_DISCOUNT = 'dsc';
 
-  my @COLS = qw/trnId salType salName salQuantity salCost salPaid salIsTaxable salIsTicket salIsTimed salPickupCount/;
+  my @COLS = qw/trnId salType salName salQuantity salCost salPaid salIsTaxable salIsTicket salIsTimed salIsDaily salPickupCount/;
   my $DEBUG = $ENV{'HTX_DEBUG'} || 0;
 
 # A sale line-item - creates new record in d/b, with a new salId.
@@ -48,6 +48,7 @@ sub new {
         salIsTaxable   => $cargs{salistaxable}   || 0,    #boolean comment "item is taxed?",
         salIsTicket    => $cargs{salisticket}    || 0,    #boolean comment "is the item a ticket?",
         salIsTimed     => $cargs{salistimed}     || 0,    #boolean comment "is this for a timed event?",
+        salIsDaily     => $cargs{salisdaily}     || 0,    #boolean comment "is this for a daily event?",
         salPickupCount => $cargs{salpickupcount} || 0,    #int default 0 comment "Count of pickups done on this item"
     };
     bless($this, $class);
@@ -199,7 +200,12 @@ sub load_by_transaction {
                 emit_error {-reason => $this->{err}} if $DEBUG;
                 return $this;
             }
+
+            # Cross-link tickets and the sale
             $sale->{tickets} = $tl->{tickets};
+            foreach my $tix (@{$tl->{tickets}}) {
+                 $tix->{sale} = $sale;
+            }
 
             # Get shoId from first ticket, and load that show object into 
             #   both the sale and the ticket
@@ -222,6 +228,24 @@ sub load_by_transaction {
         push @{$this->{sales}}, $sale;
     }
 
+    return $this;
+}
+
+# Delete this sale from the database
+sub nuke {
+    emit __PACKAGE__ . "::nuke()" if $DEBUG;
+    my $this = shift;
+    my $htx = $this->{htx};
+    my $db = $htx->{db};
+    my $sql = "DELETE FROM sales WHERE salId = " . $db->quote($this->{salId}) . q{;};
+    emit_text "SQL = $sql" if $DEBUG;
+    my $rec = $db->delete($sql);
+    if ($db->error) {
+        $this->{err} = "Error deleting sale record $this->{salId}: " . $db->error;
+        emit_error {-reason => $this->{err}} if $DEBUG;
+        return $this;
+    }
+    $this->{err} = q{};
     return $this;
 }
 

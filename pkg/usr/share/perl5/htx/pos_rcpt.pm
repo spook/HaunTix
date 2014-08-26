@@ -96,8 +96,8 @@ sub print_header {
     my $this = shift;
     my $drv  = $this->{drv};
     my $htx  = $this->{htx};
+    my $trn  = $this->{trn};    # Not from $htx but from $this
     my $cfg  = $htx->{cfg};
-    my $trn  = $htx->{trn};
 
     my $intro   = $cfg->{haunt}->{intro}   || q{};
     my $name    = $cfg->{haunt}->{name}    || 'Haunted House';
@@ -130,7 +130,7 @@ sub print_header {
     my $mod  = q{Cathy};    ### TODO:  MOD or override supervisor if ovr
     my $station = $cfg->{pos}->{station_id};
     my $revtot = reverse $trn->total;
-    my $test_mode   = $cfg->{pos}->{test_mode}? q{T} : q{ };
+    my $test_mode   = $cfg->{system}->{testmode}? q{T} : q{ };
     $drv->say("$trnid$test_mode $date");
     $drv->say("Cashier $user  MOD $mod  STN $station RT $revtot");
     $drv->say;
@@ -142,7 +142,7 @@ sub print_header {
 sub print_sales {
     my $this = shift;
     my $htx  = $this->{htx};
-    my $trn  = $htx->{trn};
+    my $trn  = $this->{trn};    # Not from $htx but from $this
 
     # Show ticket products first
     $this->{pickuptix} = 0;
@@ -179,7 +179,6 @@ sub print_sale_line {
     my ($this, $sale) = @_;
     my $drv = $this->{drv};
     my $htx = $this->{htx};
-    my $trn = $htx->{trn};
 
     # TODO if $qty > 999 || length($tot) > 8 || override
     #   ... use TWO-LINE format
@@ -189,17 +188,26 @@ sub print_sale_line {
     my $per   = dollar($sale->{salPaid});
     my $tot   = dollar($sale->{salPaid} * $sale->{salQuantity});
     my $istax = $sale->{salIsTaxable} ? q{ T} : q{  };
+
+    if ($sale->{show}) {
+        my $show = $sale->{show}; 
+        my $nite = substr($show->{shoTime}, 5, 5); # MM-DD
+        $nam .= ": $nite";
+    }
+
     $drv->say(sprintf('%3d %-18s %7s %9s%2s', $qty, $nam, $per, $tot, $istax),
               'right');
 
     # Price override line
-    if ($sale->{salCost} != $sale->{salPaid}) {
+    if (($sale->{salType} ne 'dsc') ### TODO: constant
+     && ($sale->{salCost} != $sale->{salPaid})) {
         my $ovr = "       Price Override: Was " . dollar($sale->{salCost}) . " each";
         $drv->say($ovr,'tiny,bold')
     }
 
     # Showtime line if needed
-    if ($sale->{salIsTimed}) {
+    if (($sale->{salType} ne 'dsc') ### TODO: constant
+     && $sale->{salIsTimed}) {      ### TODO: merge this logic with daily tickets
         my $show_info = "       FlexTix: Choose Showtime Later";
         if ($sale->{show}) {
             my $time = UnixDate($sale->{show}->{shoTime}, q{%I:%M%p %a %d %b %Y});
@@ -214,7 +222,7 @@ sub print_totals {
     my $this = shift;
     my $drv  = $this->{drv};
     my $htx  = $this->{htx};
-    my $trn  = $htx->{trn};
+    my $trn  = $this->{trn};    # Not from $htx but from $this
 
     # Divider line
     $drv->say((qq{-}x19).q{  }, 'right');
@@ -237,7 +245,7 @@ sub print_payments {
     my $this = shift;
     my $drv  = $this->{drv};
     my $htx  = $this->{htx};
-    my $trn  = $htx->{trn}; 
+    my $trn  = $this->{trn};    # Not from $htx but from $this
 
     # Any money given yet?
     return
@@ -294,8 +302,8 @@ sub print_footer {
     my $this = shift;
     my $drv  = $this->{drv};
     my $htx  = $this->{htx};
+    my $trn  = $this->{trn};    # Not from $htx but from $this
     my $cfg  = $htx->{cfg};
-    my $trn  = $htx->{trn};
     my $sig  = $cfg->{haunt}->{sig} || q{Thank you!};
     my $website = $cfg->{haunt}->{website} || q{};
 

@@ -11,13 +11,15 @@ create table config (
 # Represents products we sell - think of it as buttons on the cash register
 create table products (
     prdId int not null unique auto_increment primary key,
-    prdName varchar(32) not null unique comment "Name of the product",
+    prdName varchar(32) not null comment "Name of the product",
     prdCost int not null default 100 comment "Product cost in cents",
     prdScreenPosition int unique null comment "Display position on POS screen;null=no-show",
     prdWebVisible boolean default false comment "Visible for sale on the web?",
     prdIsTaxable boolean default false comment "Taxable item?",
     prdIsTicket boolean default false comment "Issues a ticket?",
     prdIsTimed boolean default false comment "Is this for a timed event?",
+    prdIsDaily boolean default false comment "Is this for a daily event?",
+    prdIsNextAvail boolean default false comment "Is this button for the next available show?",
     prdClass varchar(8) comment "Product class (for discount, ticket, etc)"
     ) ENGINE=InnoDB;
 
@@ -33,9 +35,10 @@ create table upgrades (
 # Discounts and coupons
 create table discounts (
     dscName varchar(32) not null unique comment "Name of coupon or discount",
-    dscMethod enum ("FixedAmount", "Percent"),
+    dscMethod enum ("FixedAmount", "Percent", "ThresholdAmount"),
     dscAmount int not null comment "Cents off or hundredths of percent off",
-    dscApplyToAll boolean default false comment "Apply this discount to the whole transaction?", # If percent its %-off subtotal; if fixed its foreach product in the class
+    dscApplyToAll boolean default false 
+        comment "Apply this discount to the whole transaction?", # If percent its %-off subtotal; if fixed its foreach product in the class
     dscMinProducts int null comment "Minimum number of products in the class that are needed for this discount to apply",
     dscClass varchar(8) null comment "Discount class",
     dscScreenPosition int unique null comment "Display position on POS screen"
@@ -45,7 +48,7 @@ create table discounts (
 create table transactions (
     trnId int not null primary key auto_increment,
     trnTimestamp timestamp default now(),
-    trnPhase char(1) comment "Disposition phase: new, open, pay, final or x-cancelled",
+    trnPhase char(1) comment "Disposition phase: new, open, pay, final or x-cancelled, void",
     trnUser varchar(32) comment "cashier who did this transaction",
     trnMod varchar(32) comment "manager on duty",
     trnStation char(1) comment "Station ID",
@@ -96,6 +99,7 @@ create table sales (
     salIsTaxable boolean default false comment "item is taxed?",
     salIsTicket boolean default false comment "is the item a ticket?",
     salIsTimed boolean default false comment "is this for a timed event?",
+    salIsDaily boolean default false comment "is this for a daily event?",
     salPickupCount int default 0 comment "Count of pickups done on this item"
     ) ENGINE=InnoDB;
 
@@ -109,24 +113,24 @@ create table tickets (
     tixState enum ("Idle", "Held", "Sold", "Used", "Void", "Swap") default "Idle" comment "State of this ticket",
     tixHoldUntil timestamp default 0 comment "When does the hold expire?",
     tixIsPreprinted boolean default false comment "Is this a preprinted ticket?",
+    tixAnyCostSwap boolean default false comment "Ticket may be swapped with any cost level",
+    tixAnyDateSwap boolean default false comment "Ticket may be swapped regardless of show date",
     tixNote varchar(255) comment "Special note associated with this ticket"
     ) ENGINE=InnoDB;
 
 # Defines shows, show time, prices, etc
+#   Note: shoName must match a prdName for it to be sellable
 ### TODO: 
-### Add shoClose timestamp for when the show ends, ticket will be invalid after then
-### Add shoGoesOnSale or shoSellAfter timestamp - show not available for selling until this time
-### Add shoHidden boolean to hide shows
+###   Add shoDone timestamp for when the show ends, ticket will be invalid after then
+###   Add shoGoesOnSale or shoSellAfter timestamp - show not available for selling until this time
+###   Add shoHidden boolean to hide shows
 create table shows (
     shoId int not null unique auto_increment primary key,
     shoTime timestamp default 0 comment "When show starts",
-    shoSellUntil time default "0:20:00" comment "Allowed duration past start of show, before sales close",
+    shoSellUntil timestamp null default NULL comment "When to stop selling the show; NULL=no end",
     shoClass varchar(8) comment "Class of show: REG, VIP, etc",
     shoCost int not null default 0 comment "unit: cents; Normal cost of this class of show on this date & time",
-    shoCapBoo int comment "Capacity (number of tix) allotted to Ticket Booth",
-    shoCapWeb int comment "Capacity (number of tix) allotted to Web Sales",
-    shoName varchar(32) comment "Name of this show",
-    shoIsTimed boolean default false comment "Is this a timed-entry show?"
+    shoName varchar(32) comment "Name of this show; must match a prdName"
     ) ENGINE=InnoDB;
 
 # Attempted event entry records - when a customer is scanned into the event
@@ -150,8 +154,14 @@ create table pickups (
     ) ENGINE=InnoDB;
 
 
+create table badgeuse (
+    busTimestamp timestamp default now(),
+    busBadge varchar(32),
+    busQuantity int unsigned not null default 0
+    ) ENGINE=InnoDB;
+
 # Configs - these should be in the server config file!
-ALTER TABLE transactions AUTO_INCREMENT = 4705; # Pick something!
+ALTER TABLE transactions AUTO_INCREMENT = 1401; # Pick something!
 #SET GLOBAL server_id=3;                 # Use station number where the server is at
 #SET GLOBAL auto_increment_increment=7;  # Must be at least the number of stations, and then some
 #SET GLOBAL auto_increment_offset=3;     # Use station number

@@ -471,6 +471,7 @@ sub init_pdf {
     $f->{event}->{refund_policy}    = $cfg->{haunt}->{refund_policy}    || q{};
     $f->{event}->{refund_statement} = $cfg->{haunt}->{refund_statement} || q{};
     $f->{event}->{refund_type}      = $cfg->{haunt}->{refund_type}      || q{};
+    $f->{event}->{parking_statement} = $cfg->{haunt}->{parking_statement} || q{};
     $f->{event}->{arrival_policy}   = $cfg->{haunt}->{arrival_policy}
         || q{Please arrive 5 minutes early.};
 
@@ -541,7 +542,7 @@ with you to the event.
 
     # Send the email
     $mail->send
-        or return emit_fail {reason => "Error sendingt mail: $!"};
+        or return emit_fail {reason => "Error sending mail: $!"};
 }
 
 # Produce the PDF file with *all* the tickets in the transaction
@@ -639,16 +640,16 @@ sub generate_one_ticket {
     $f->{shoClass} = $show->{shoClass} || 'REG';                ### ||-part is TEMP
     $f->{shoCost} = dollars($show->{shoCost} || 0);
     my $when1
-        = $sale->{salIsTimed}
-        ? UnixDate($show->{shoTime}, q{%a %d-%b-%Y %H:%M})
+        = $sale->{salIsTimed} ? UnixDate($show->{shoTime}, q{%a %d-%b-%Y %H:%M})
+        : $sale->{salIsDaily} ? UnixDate($show->{shoTime}, q{%a %d-%b-%Y})
         : $f->{salName};
     $when1 =~ s/AM$/a/;
     $when1 =~ s/PM$/p/;
     $f->{shoTime1} = $when1;
 
     my $when2
-        = $sale->{salIsTimed}
-        ? UnixDate($show->{shoTime}, q{%I:%M%p %a - %d %b})
+        = $sale->{salIsTimed} ? UnixDate($show->{shoTime}, q{%I:%M%p %a - %d %b})
+        : $sale->{salIsDaily} ? UnixDate($show->{shoTime}, q{%a - %d %b})
         : $f->{salName};
     $when2 =~ s/^0//g;
     ###$when2 =~ s/\s0//g;
@@ -700,6 +701,13 @@ sub generate_receipt {
         $f->{sale}->{per} = q{\\} . dollar($sale->{salPaid});
         $f->{sale}->{tot} = q{\\} . dollar($sale->{salPaid} * $sale->{salQuantity});
         $f->{sale}->{istax} = $sale->{salIsTaxable} ? q{T} : q{ };
+
+        $f->{sale}->{salFullName} = $f->{sale}->{salName};
+        if ($sale->{show}) {
+            my $show = $sale->{show}; 
+            my $nite = substr($show->{shoTime}, 0, 10);
+            $f->{sale}->{salFullName} .= " - Valid for $nite Only";
+        }
 
         # Draw one line item
         foreach my $k (sort keys %$layout) {

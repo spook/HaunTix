@@ -88,8 +88,8 @@ sub fill {
     $l->Label(-font => $FONT_LG, -text => "Credit Card Number:")
         ->grid(-row => $row, -column => 0, -sticky => 'nse');
     my $e_acctnum = $l->FmtEntry(
-        -delay => 74,
-        -fcmd => \&fmt_cc,
+        -delay          => 74,
+        -fcmd           => \&fmt_cc,
         -font           => $FONT_LG,
         -highlightcolor => 'yellow',
         -textvariable   => \$this->{AcctNum},
@@ -240,14 +240,14 @@ sub fmt_cc {
     #  format just the left half and see where it lands.
     my $lf = substr($old, 0, $i);
     $lf =~ s/[^\d]//g;              # remove all but digits
-    $lf = substr($lf, 0, 19);                  # max 16 digits
+    $lf = substr($lf, 0, 19);                  # max 19 digits
     while ($lf =~ s/(\d{4})(\d)/$1-$2/) { };   # group to fours
     my $j = length($lf);                       # get new position
 
     # Now format again the whole thing
     my $new = $old;
     $new =~ s/[^\d]//g;                        # nuke all but digits
-    $new = substr($new, 0, 19);                # max 16 digits
+    $new = substr($new, 0, 19);                # max 19 digits
     while ($new =~ s/(\d{4})(\d)/$1-$2/) { };  # group to fours
 
     # Test fields - are we complete?
@@ -453,7 +453,7 @@ sub test_fields {
     }
     my $msg = q{};
     $msg .= "Invalid Credit Card Number. "
-        if !$this->{Track} && $acctnum !~ m/^\d{14,19}$/;
+        if !$this->{Track} && $acctnum !~ m/^\d{13,19}$/;
     $msg .= "Invalid CCV Number. "
         if !$this->{Track} && $cardcode !~ m/^\d{3,4}$/;
     $msg .= "Invalid Expiration Date."

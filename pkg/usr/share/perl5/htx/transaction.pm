@@ -26,6 +26,7 @@ our @EXPORT = qw(
     $TRN_PHASE_OPN
     $TRN_PHASE_PAY
     $TRN_PHASE_XCL
+    $TRN_PHASE_VYD
     $TRN_PHASE_FIN
     @TRN_STATIONS_WEB);
 
@@ -40,7 +41,8 @@ our @EXPORT = qw(
 our $TRN_PHASE_NEW = 'n';    # New, unstarted transaction
 our $TRN_PHASE_OPN = 'o';    # Open transaction - ringing up sales
 our $TRN_PHASE_PAY = 'p';    # Payment phase of transaction
-our $TRN_PHASE_XCL = 'x';    # Cancelled transaction
+our $TRN_PHASE_XCL = 'x';    # Cancelled before completion
+our $TRN_PHASE_VYD = 'v';    # Voided after completion
 our $TRN_PHASE_FIN = 'z';    # Completed transaction
 
 our @TRN_STATIONS_WEB = (qw/W X Y Z/);    # Station codes for web sales
@@ -288,6 +290,7 @@ sub add_item {
         -salIsTaxable => $item->{itmIsTaxable},
         -salIsTicket  => $item->{itmIsTicket},
         -salIsTimed   => $item->{itmIsTimed},
+        -salIsDaily   => $item->{itmIsDaily},
         -salQuantity  => $qty,
     );
     push @{$this->{sales}}, $sale;
@@ -303,6 +306,10 @@ sub add_item {
             -qty     => $qty
         );
         if ($htx::ticket::ERR || (@tix != $qty)) {
+            # Remove sale from internal list and from database
+            pop @{$this->{sales}};  # discard it
+            $sale->nuke();
+
             $this->{err} = "Error reserving tickets (shoId=$item->{show}->{shoId}): "
                 . ($htx::ticket::ERR || "quantity mismatch, want $qty, got " . (0 + @tix));
             emit_error {-reason => $this->{err}} if $DEBUG;
@@ -359,7 +366,7 @@ sub cancel {
         $rfd->amount_requested($crg->amount_charged);
 
 
-### TODO:  Do htx::cc::refund_keyed or refund_swiped, don't use the CLI since this goes in a history buffer!
+### TODO:  Do htx::cc::refund(), don't use the CLI since this goes in a history buffer!
         my $amt = dol($crg->amount_charged);    # In simple dollar format 1.23
         my $cmd
             = $crg->track
@@ -474,9 +481,13 @@ sub complete {
     }
 
 ### TODO:  This should not be here - move it out
-    # Print the receipt
-    my $rct = new htx::pos_rcpt($htx, $this);
-    $rct->print_receipt;
+    # Print the receipt, except if cash only
+    if ($cfg->{pos}->{receipt_print_if_cash_only}
+        || $this->check
+        || $this->cc) {
+        my $rct = new htx::pos_rcpt($htx, $this);
+        $rct->print_receipt;
+    }
 
     # Sound
 ### TODO:  This should not be here - move it out
@@ -587,6 +598,18 @@ sub phase {
     return $this->{trnPhase};
 }
 
+sub phase_name {
+    my $this = shift;
+    return $this->{trnPhase} eq $TRN_PHASE_NEW? 'New'
+         : $this->{trnPhase} eq $TRN_PHASE_OPN? 'Open'
+         : $this->{trnPhase} eq $TRN_PHASE_PAY? 'Paying'
+         : $this->{trnPhase} eq $TRN_PHASE_FIN? 'Complete'
+         : $this->{trnPhase} eq $TRN_PHASE_XCL? 'Canceled'
+         : $this->{trnPhase} eq $TRN_PHASE_VYD? 'Void'
+         : '-unknown-';
+}
+
+
 # Event processing when the transaction phase changes
 sub phase_change {
     my ($this, $old_phase) = @_;
@@ -684,6 +707,8 @@ sub remove_item {
 # Redo taxes, service fees, and totals
 sub retally {
     my $this = shift;
+
+    # Recalculate automatic discounts
 
     # Add 'em up
     $this->{prdcount} = 0;
@@ -829,7 +854,7 @@ sub unpickup {
         if ($pk =~ m/[^\d]/)
         || length($pk) < 6;
     $pk = int($pk);
-    my $trnId = int(substr($pk, 0, length($a) - 5));
+    my $trnId = int(substr($pk, 0, length($pk) - 5));
     my $code = int(substr($pk, -5, 5));
     return ($trnId, $code);
 }

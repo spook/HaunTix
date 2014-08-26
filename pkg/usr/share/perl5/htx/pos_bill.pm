@@ -152,6 +152,7 @@ sub fill {
     print $F "[Bill]\n" if $TESTMODE;
     print $F "Timestamp: ".time()."\n" if $TESTMODE;
 
+    # Empty header if nothing rung up yet
     if (@{$trn->{sales}} == 0) {
         $this->Label(-text => "")->pack(-side => 'top');
         $this->Label(-text => "----------------------------------------")
@@ -167,6 +168,8 @@ sub fill {
         }
         return $this;
     }
+
+    # Fill in the aprts
     $this->fill_header();
     $this->fill_sales();
     $this->fill_totals();
@@ -267,6 +270,12 @@ sub fill_sale_line {
     my $per    = $sale->{salPaid};
     my $tot    = $per * $qty;
     my $taxstr = $sale->{salIsTaxable} ? q{TX} : q{};
+
+    if ($sale->{show} && ($sale->{salIsDaily} || $sale->{salIsTimed})) {
+        my $show = $sale->{show}; 
+        my $nite = substr($show->{shoTime}, 5, 5); # MM-DD
+        $nam .= ": $nite";
+    }
 
     # TODO if $qty > 99 || length($totstr) > 9 ... use TWO-LINE format
     # One-line format

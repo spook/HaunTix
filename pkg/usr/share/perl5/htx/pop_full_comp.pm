@@ -22,7 +22,7 @@ package htx::pop_full_comp;
   use htx::transaction;
 
   my $FW    = 400;
-  my $FH    = 300;
+  my $FH    = 420;
 
 #
 # Make a new popup
@@ -37,10 +37,13 @@ sub new {
     $this->Subwidget("B_Cancel")->configure(-font => $FONT_LG);
     $this->Subwidget("B_OK")->configure(-font => $FONT_LG, -state => 'disabled');
     $this->{wantsize} = [-width => $FW, -height => $FH];
-    $this->{htx} = $htx;
-    $this->{authby} = q{};
-    $this->{reason} = q{};
-    $this->{tixnote} = q{};
+    $this->{htx}      = $htx;
+    $this->{dcode}    = q{};
+    $this->{org}      = q{};
+    $this->{who}      = q{};
+    $this->{reason}   = q{};
+    $this->{authby}   = q{};
+    $this->{tixnote}  = q{};
     bless($this, $class);
     return $this;
 }
@@ -51,26 +54,55 @@ sub fill {
         ->grid(-row => 0, -column => 0, -sticky => 'nsew');
 
     # Title
-    $l->Label(-font => $FONT_LG, -text => "Full Comp Entire Transaction")
-        ->grid(-row => 0, -column => 0, -sticky => 'n', -columnspan => 2);
+    $l->Label(-font => $FONT_XL, -text => "Full Comp Entire Transaction", -foreground => $COLOR_DKGRN)
+        ->grid(-row => 0, -column => 0, -sticky => 'n', -columnspan => 3);
+    $l->Label(-font => $FONT_BG, -text => "Information *MUST* be traceable in IRS Audits!", -foreground => $COLOR_RED)
+        ->grid(-row => 1, -column => 0, -sticky => 'n', -columnspan => 3);
 
-    # Authorizaton
-    $l->Label(-font => $FONT_LG, -text => "Authorized By:")
-        ->grid(-row => 1, -column => 0, -sticky => 'nsew');
-    my $e_authby = $l->FmtEntry(
-        -fcmd            => \&fmt_comment,
-        -font            => $FONT_LG,
-        -highlightcolor  => 'yellow',
-        -textvariable    => \$this->{authby},
-        );
-    $e_authby->grid(-row => 1, -column => 1, -sticky => 'nsew');
-    $e_authby->bind('<FocusIn>' => sub {$this->{akp}->configure(-entry => $e_authby)});
-    $e_authby->{_pop} = $this;
-    $this->{e_authby} = $e_authby;
+    # Discount Code
+    my $d = $l->Frame()
+        ->grid(-row => 1, -column => 0, -rowspan => 4, -sticky => 'nsew');
+    my $r = 0;
+    $d->Label(-font => $FONT_LG, -text => "Tax Code:")
+        ->grid(-row=>$r++, -column=>0, -sticky=>'nw');
+    foreach my $txt (("Charity", "Marketing 1:1", "Service 1:1", "Staff Comp", "Cust Sat")) {
+        my @words = split(/\s+/, $txt);
+        my $val = $words[0];
+        $d->Radiobutton(-variable=>\$this->{dcode},-value=>$val,-font => $FONT_BG,-text => $txt)
+            ->grid(-row=>$r++, -column=>0, -sticky => 'w');
+    }
+
+    # Organization
+    $l->Label(-font => $FONT_LG, -text => "Company / TIN#")
+        ->grid(-row => 1, -column => 1, -sticky => 'e');
+    my $e_org = $l->FmtEntry(
+        -fcmd           => \&fmt_comment,
+        -font           => $FONT_LG,
+        -highlightcolor => 'yellow',
+        -textvariable   => \$this->{org},
+    );
+    $e_org->bind('<FocusIn>'  => sub {$this->{akp}->configure(-entry => $e_org);});
+    $e_org->grid(-row => 1, -column => 2, -sticky => 'nsew');
+    $e_org->{_pop} = $this;
+    $this->{e_org} = $e_org;
+
+    # Who
+    $l->Label(-font => $FONT_LG, -text => "Who Gets?")
+        ->grid(-row => 2, -column => 1, -sticky => 'e');
+    my $e_who = $l->FmtEntry(
+        -fcmd           => \&fmt_comment,
+        -font           => $FONT_LG,
+        -highlightcolor => 'yellow',
+        -textvariable   => \$this->{who},
+    );
+    $e_who->bind('<FocusIn>'  => sub {$this->{akp}->configure(-entry => $e_who);});
+    $e_who->grid(-row => 2, -column => 2, -sticky => 'nsew');
+    $e_who->{_pop} = $this;
+    $this->{e_who} = $e_who;
 
     # Reason
     $l->Label(-font => $FONT_LG, -text => "Reason:")
-        ->grid(-row => 2, -column => 0, -sticky => 'nsew');
+        ->grid(-row => 3, -column => 1, -sticky => 'e');
     my $e_comment = $l->FmtEntry(
         -fcmd           => \&fmt_comment,
         -font           => $FONT_LG,
@@ -78,13 +110,27 @@ sub fill {
         -textvariable   => \$this->{reason},
     );
     $e_comment->bind('<FocusIn>'  => sub {$this->{akp}->configure(-entry => $e_comment);});
-    $e_comment->grid(-row => 2, -column => 1, -sticky => 'nsew');
+    $e_comment->grid(-row => 3, -column => 2, -sticky => 'nsew');
     $e_comment->{_pop} = $this;
     $this->{e_comment} = $e_comment;
 
+    # Authorization
+    $l->Label(-font => $FONT_LG, -text => "Authorized By:")
+        ->grid(-row => 4, -column => 1, -sticky => 'e');
+    my $e_authby = $l->FmtEntry(
+        -fcmd            => \&fmt_comment,
+        -font            => $FONT_LG,
+        -highlightcolor  => 'yellow',
+        -textvariable    => \$this->{authby},
+        );
+    $e_authby->grid(-row => 4, -column => 2, -sticky => 'nsew');
+    $e_authby->bind('<FocusIn>' => sub {$this->{akp}->configure(-entry => $e_authby)});
+    $e_authby->{_pop} = $this;
+    $this->{e_authby} = $e_authby;
+
     # Ticket note
-    $l->Label(-font => $FONT_LG, -text => "Ticket Note:")
-        ->grid(-row => 3, -column => 0, -sticky => 'nsew');
+    $l->Label(-font => $FONT_LG, -text => "Note on Ticket:")
+        ->grid(-row => 5, -column => 0, -sticky => 'nsew');
     my $e_tixnote = $l->FmtEntry(
         -fcmd           => \&fmt_comment,
         -font           => $FONT_LG,
@@ -92,7 +138,7 @@ sub fill {
         -textvariable   => \$this->{tixnote},
     );
     $e_tixnote->bind('<FocusIn>'  => sub {$this->{akp}->configure(-entry => $e_tixnote);});
-    $e_tixnote->grid(-row => 3, -column => 1, -sticky => 'nsew');
+    $e_tixnote->grid(-row => 5, -column => 1, -columnspan => 2, -sticky => 'nsew');
     $e_tixnote->{_pop} = $this;
     $this->{e_tixnote} = $e_tixnote;
 
@@ -101,7 +147,7 @@ sub fill {
         -font       => $FONT_BG,
         -foreground => $COLOR_FG,
         -text       => qq{ }
-    )->grid(-row => 4, -column => 0, -columnspan => 2, -sticky => 'nsew');
+    )->grid(-row => 6, -column => 0, -columnspan => 3, -sticky => 'nsew');
 
 
     # Alpha keypad
@@ -125,25 +171,40 @@ sub fmt_comment {
 
 sub show {
     my $this = shift;
-    $this->{e_authby}->focus;
+    $this->{e_org}->focus;
     return $this->Show();
 }
 
 sub test_fields {
     my $this = shift;
 
-    # Authorizer provided?
-    if (!$this->{authby}) {
-        $this->{lbl_msg}->configure(-text => "Enter Who Authorized This",
-                                    -foreground => $COLOR_DKGRN,);
+    if (!$this->{dcode}) {
+        $this->{lbl_msg}->configure(-text => "Must select tax code",
+                                    -foreground => $COLOR_RED,);
         $this->Subwidget("B_OK")->configure(-state => 'disabled');
         return 0;
     }
-
-    # Reason provided?
+    if (!$this->{org}) {
+        $this->{lbl_msg}->configure(-text => "Enter Company or Tax ID#",
+                                    -foreground => $COLOR_RED,);
+        $this->Subwidget("B_OK")->configure(-state => 'disabled');
+        return 0;
+    }
+    if (!$this->{who}) {
+        $this->{lbl_msg}->configure(-text => "Enter Name of Who Gets These Tickets or Merchandise",
+                                    -foreground => $COLOR_RED,);
+        $this->Subwidget("B_OK")->configure(-state => 'disabled');
+        return 0;
+    }
     if (!$this->{reason}) {
         $this->{lbl_msg}->configure(-text => "Enter Reason for Comp",
-                                    -foreground => $COLOR_DKGRN,);
+                                    -foreground => $COLOR_RED,);
+        $this->Subwidget("B_OK")->configure(-state => 'disabled');
+        return 0;
+    }
+    if (!$this->{authby}) {
+        $this->{lbl_msg}->configure(-text => "Enter Name of Authorizer",
+                                    -foreground => $COLOR_RED,);
         $this->Subwidget("B_OK")->configure(-state => 'disabled');
         return 0;
     }
