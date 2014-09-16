@@ -1,3 +1,10 @@
+hauntix (0.9) unstable; urgency=low
+
+  * Updated SQL create script to handle initial condition of no hauntix user.
+  * 2014 season updates
+
+ -- Uncle Spook <15347500+spook@users.noreply.github.com>  Tue, 16 Sep 2014 12:13:17 -0600
+
 hauntix (0.8) unstable; urgency=low
 
   * shoSellUntil changed to absolute timestamp.

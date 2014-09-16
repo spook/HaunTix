@@ -1,4 +1,4 @@
-# Haunted Mines 2013 initial data
+# Haunted Mines 2014 initial data
 use hauntix;
 
 insert into config set
@@ -13,7 +13,7 @@ insert into config set
 # Tickets
 insert into products set
   prdName = "Reg Victim",
-  prdCost = 1500,
+  prdCost = 1300,
   prdClass = "REG",
   prdWebVisible = true,
   prdIsTicket = true,
@@ -23,7 +23,7 @@ insert into products set
 
 insert into products set
   prdName = "Reg Victim",
-  prdCost = 1500,
+  prdCost = 1300,
   prdClass = "REG",
   prdWebVisible = true,
   prdIsTicket = true,
@@ -55,7 +55,7 @@ insert into products set
 
 insert into products set
   prdName = "Reg Early Days",
-  prdCost = 1500,
+  prdCost = 1300,
   prdClass = "RES",
   prdWebVisible = false,
   prdIsTicket = true,
@@ -86,21 +86,30 @@ insert into products set
   prdScreenPosition = 19;
 
 
-insert into products set
-  prdName = "Early Parade",
-  prdCost = 4500,
-  prdClass = "VEP",
-  prdWebVisible = false,
-  prdIsTicket = true,
-  prdScreenPosition = 22;
+#insert into products set
+#  prdName = "Early Parade",
+#  prdCost = 4500,
+#  prdClass = "VEP",
+#  prdWebVisible = false,
+#  prdIsTicket = true,
+#  prdScreenPosition = 22;
 
 insert into products set
-  prdName = "Full Parade",
-  prdCost = 6000,
+  prdName = "Parade of Haunts",
+  prdCost = 5500,
   prdClass = "VFP",
   prdWebVisible = false,
   prdIsTicket = true,
-  prdScreenPosition = 25;
+  prdScreenPosition = 7;
+
+# merch-like product
+insert into products set
+  prdName = "Cyclops Dome",
+  prdCost = 500,
+  prdClass = "CYD",
+  prdWebVisible = false,
+  prdIsTicket = false,
+  prdScreenPosition = 26;
 
 
 # Merchandise products
@@ -151,17 +160,27 @@ insert into products set
 insert into discounts set
   dscName = "VIP Upgrade Credit",
   dscMethod = "FixedAmount",
-  dscAmount = 1500,
+  dscAmount = 1300,                 # Change from 1300 to 1800 after Oct 9th
   dscScreenPosition = 11;
 
 insert into discounts set
-  dscName = "Group Discount",
+  dscName = "Hero Discount",
   dscMethod = "FixedAmount",
-  dscAmount = 500,
-  dscScreenPosition = 17;
+  dscAmount = 200,
+  dscScreenPosition = 14;
 
 insert into discounts set
-  dscName = "Hero Discount",
+  dscName = "Group 10+ Discount",
+  dscMethod = "FixedAmount",
+  dscAmount = 100,
+  dscScreenPosition = 17;
+insert into discounts set
+  dscName = "Group 20+ Discount",
+  dscMethod = "FixedAmount",
+  dscAmount = 200,
+  dscScreenPosition = 20;
+insert into discounts set
+  dscName = "Group 30+ Discount",
   dscMethod = "FixedAmount",
   dscAmount = 300,
   dscScreenPosition = 23;
@@ -188,13 +207,13 @@ insert into shows set shoId=32 , shoTime="2014-09-13 20:00:00", shoClass="VTN", 
 
 # Special "any day" and "early season" tickets
 insert into shows set shoId=51 , shoTime="2014-09-19 19:30:00", shoClass="RES", shoName="Reg Early Days", shoCost=1500, shoSellUntil="2014-10-09 23:59:59";
-insert into shows set shoId=52 , shoTime="2014-09-19 19:30:00", shoClass="VES", shoName="VIP Early Days", shoCost=2000, shoSellUntil="2014-10-09 23:59:59";
-insert into shows set shoId=71 , shoTime="2014-09-19 19:30:00", shoClass="RAD", shoName="Reg Any Day", shoCost=2300, shoSellUntil="2014-11-01 23:59:59";
-insert into shows set shoId=72 , shoTime="2014-09-19 19:30:00", shoClass="VAD", shoName="VIP Any Day", shoCost=3000, shoSellUntil="2014-11-01 23:59:59";
+insert into shows set shoId=52 , shoTime="2014-09-19 19:30:00", shoClass="VES", shoName="VIP Early Days", shoCost=2200, shoSellUntil="2014-10-09 23:59:59";
+insert into shows set shoId=71 , shoTime="2014-09-19 19:30:00", shoClass="RAD", shoName="Reg Any Day", shoCost=2000, shoSellUntil="2014-11-01 23:59:59";
+insert into shows set shoId=72 , shoTime="2014-09-19 19:30:00", shoClass="VAD", shoName="VIP Any Day", shoCost=2700, shoSellUntil="2014-11-01 23:59:59";
 
 # Parade of Haunts shows
-insert into shows set shoId=91 , shoTime="2014-09-19 19:30:00", shoClass="VEP", shoName="Early Parade", shoCost=4500, shoSellUntil="2014-11-01 23:59:59";
-insert into shows set shoId=92 , shoTime="2014-09-19 19:30:00", shoClass="VFP", shoName="Full Parade", shoCost=6000, shoSellUntil="2014-11-01 23:59:59";
+#insert into shows set shoId=91 , shoTime="2014-09-19 19:30:00", shoClass="VEP", shoName="Early #Parade", shoCost=4500, shoSellUntil="2014-11-01 23:59:59";
+insert into shows set shoId=92 , shoTime="2014-09-19 19:30:00", shoClass="VFP", shoName="Parade of Haunts", shoCost=5500, shoSellUntil="2014-11-01 23:59:59";
 
 
 # Daily Shows - we are doing tickets for specific days again this year
@@ -223,38 +242,38 @@ insert into shows set shoId=207, shoTime="2014-10-04 19:00:00", shoClass="VIP", 
 insert into shows set shoId=208, shoTime="2014-10-09 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2000, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
 
 # Full-price REG
-insert into shows set shoId=111, shoTime="2014-10-10 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=115, shoTime="2014-10-11 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=116, shoTime="2014-10-16 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
-insert into shows set shoId=120, shoTime="2014-10-17 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=121, shoTime="2014-10-18 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=122, shoTime="2014-10-19 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
-insert into shows set shoId=123, shoTime="2014-10-22 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
-insert into shows set shoId=109, shoTime="2014-10-23 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
-insert into shows set shoId=110, shoTime="2014-10-24 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=112, shoTime="2014-10-25 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=113, shoTime="2014-10-26 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
-insert into shows set shoId=114, shoTime="2014-10-29 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=117, shoTime="2014-10-30 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=118, shoTime="2014-10-31 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=119, shoTime="2014-11-01 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=109, shoTime="2014-10-10 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=110, shoTime="2014-10-11 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=111, shoTime="2014-10-16 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
+insert into shows set shoId=112, shoTime="2014-10-17 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=113, shoTime="2014-10-18 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=114, shoTime="2014-10-19 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
+insert into shows set shoId=115, shoTime="2014-10-22 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
+insert into shows set shoId=116, shoTime="2014-10-23 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
+insert into shows set shoId=117, shoTime="2014-10-24 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=118, shoTime="2014-10-25 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=119, shoTime="2014-10-26 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
+insert into shows set shoId=120, shoTime="2014-10-29 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=121, shoTime="2014-10-30 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=122, shoTime="2014-10-31 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=123, shoTime="2014-11-01 19:00:00", shoClass="REG", shoName="Reg Victim", shoCost=1800, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
 
 # Full-price VIP
-insert into shows set shoId=211, shoTime="2014-10-10 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=215, shoTime="2014-10-11 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=216, shoTime="2014-10-16 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
-insert into shows set shoId=220, shoTime="2014-10-17 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=221, shoTime="2014-10-18 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=222, shoTime="2014-10-19 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
-insert into shows set shoId=223, shoTime="2014-10-22 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
-insert into shows set shoId=209, shoTime="2014-10-23 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
-insert into shows set shoId=210, shoTime="2014-10-24 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=212, shoTime="2014-10-25 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=213, shoTime="2014-10-26 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
-insert into shows set shoId=214, shoTime="2014-10-29 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=217, shoTime="2014-10-30 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=218, shoTime="2014-10-31 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
-insert into shows set shoId=219, shoTime="2014-11-01 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=209, shoTime="2014-10-10 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=210, shoTime="2014-10-11 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=211, shoTime="2014-10-16 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
+insert into shows set shoId=212, shoTime="2014-10-17 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=213, shoTime="2014-10-18 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=214, shoTime="2014-10-19 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
+insert into shows set shoId=215, shoTime="2014-10-22 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
+insert into shows set shoId=216, shoTime="2014-10-23 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
+insert into shows set shoId=217, shoTime="2014-10-24 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=218, shoTime="2014-10-25 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=219, shoTime="2014-10-26 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 2:30:00");
+insert into shows set shoId=220, shoTime="2014-10-29 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=221, shoTime="2014-10-30 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=222, shoTime="2014-10-31 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
+insert into shows set shoId=223, shoTime="2014-11-01 19:00:00", shoClass="VIP", shoName="VIP Victim", shoCost=2500, shoSellUntil=ADDTIME(shoTime, "0 4:30:00");
 
 # To insert tickets, use htx-mktix, then htx-sync to balance to web
 

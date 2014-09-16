@@ -167,6 +167,8 @@ ALTER TABLE transactions AUTO_INCREMENT = 1401; # Pick something!
 #SET GLOBAL auto_increment_offset=3;     # Use station number
 
 # Initial setup
+grant usage ON *.* TO 'hauntix'@'localhost';    # Make users appear so following
+grant usage ON *.* TO 'hauntix'@'%';            #  DROP's don't bomb.
 drop user 'hauntix'@'localhost';
 drop user 'hauntix'@'%';
 create user 'hauntix'@'localhost' identified by "some.password.goes.here";
