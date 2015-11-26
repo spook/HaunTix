@@ -1,16 +1,22 @@
-Package: hauntix
-Version: 0.9
-Architecture: all
-Essential: no
-Maintainer: Uncle Spook <15347500+spook@users.noreply.github.com>
-Installed-Size: 1417
+Source:  	hauntix
+Section: 	office
+Priority: 	optional
+Maintainer: 	Uncle Spook <15347500+spook@users.noreply.github.com>
+Homepage: 	http://HauntedMines.org
+Build-Depends: 	debhelper (>= 5)
+Standards-Version: 3.7.2
+
+Package: 	hauntix
+Architecture: 	all
+Essential: 	no
+Depends: 	libtk-perl, 
+ libcrypt-ssleay-perl, 
+ libconfig-std-perl,
+ libdbi-perl, 
+ libdbd-mysql-perl
 Pre-Depends: perl, mysql-server, mysql-client
-Depends: libtk-perl, libcrypt-ssleay-perl, libconfig-std-perl, libdbi-perl, libdbd-mysql-perl
 Recommends: libterm-emit-perl
 Provides: hauntix
-Section: office
-Priority: optional
-Homepage: http://HauntedMines.org
 Description: Ticketing system for the Haunted Attraction industry.
  .
  Point-of-sale, web, and kiosk ticketing system

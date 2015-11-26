@@ -47,7 +47,7 @@ my $EXPM = {
     '12' => '12 - December',
 };
 my $EXPY = {'0' => 'year'};
-for my $y (2012 .. 2021) {$EXPY->{$y - 2000} = $y;}
+for my $y (2014 .. 2022) {$EXPY->{$y - 2000} = $y;}
 
 # Initialize the CGI object, start the page
 my $tix_proc_open = 0;
@@ -199,7 +199,7 @@ exit(
 );
 
 #
-# Buy tickets first page: show selection, tickets, payment
+# First page: show selection, tickets, payment
 #
 sub _page_buy {
     my $q        = shift;
@@ -226,6 +226,7 @@ sub _page_buy {
     foreach my $show (@$tally) {
         my $shoCost  = uc($show->{shoCost});
         my $shoClass = uc($show->{shoClass});
+        next unless ($shoClass eq 'REG') || ($shoClass eq 'VIP');
         my $showId   = $show->{shoId};
         my $date     = substr($show->{shoTime}, 0, 10);
         my $avail    = $show->{avail} || 0;
@@ -237,6 +238,8 @@ sub _page_buy {
             : $avail < 4 ? $STATE_FULL    ### TODO:  Constants and clearer threshold definitions
             : ($ratio < 0.33) || ($avail < 13) ? $STATE_NEAR
             :                                    $STATE_OPEN;
+        $state = $STATE_NEAR if ($state == $STATE_OPEN) 
+                && (($date eq '2014-10-10') || ($date eq '2014-10-16'));    # Push dates ;-)
         $showdata->{$date}->{$shoClass} = [$state, $showId, $shoCost, $avail, $total];
     }
 
@@ -260,7 +263,8 @@ sub _page_buy {
     }
 
     # Page Items
-    my $action_intro = $step eq 'buy'? q^<h1>Purchase Tickets</h1>
+    my $action_intro = $step eq 'buy'? q^
+    <h1>Purchase Tickets</h1>
     <p> Tickets may be purchased here online and printed on your own printer. &nbsp;
     Tickets will also be emailed to you in PDF format, so you may print them later. &nbsp;
     Choose the day, enter the number of tickets you want to purchase, verify your order, 
@@ -291,13 +295,13 @@ sub _page_buy {
 $showdata_js
         };
     }
-    setInterval(tally_order, 3000);
+    setInterval(tally_order, 2100);
   </script>
 
   <div class="funcs">
    <a id="fhome" href="/">Home Page</a>
    <a id="fpik"  href="#">Enter Pickup Code</a>
-   <a id="fswap" href="?step=swp">Exchange Tickets</a>
+<!--   <a id="fswap" href="?step=swp">Exchange Tickets</a> -->
 <!--   <a id="fupg"  href="?step=upg">Upgrade Tickets</a> -->
    <a id="fpol"  href="/hmTix.html">Ticket Policy</a>
   </div>
@@ -329,6 +333,11 @@ $showdata_js
   </div>
 
   <div id="swapInfo" style="display:none">
+    <p>On-line Ticket exchanges are currently disabled.  Please email 
+    Tickets<img src="/htx/img/at.bmp" border="0" width="9px"/>HauntedMines.org 
+    with your ticket numbers and the new date you want,
+    to request an exchange. </p>
+<!--
     <p>You may exchange tickets for another day up until 36 hours before 
     the show date and time on the tickets.  Enter the pickup code from your
     receipt to exchange all those tickets, or enter individual ticket numbers:</p>
@@ -358,6 +367,7 @@ $showdata_js
       </table>
       <input type="hidden" name="step" value="swp"/>
      </form>
+-->
   </div>
 
   <div title="About VIP Tickets" id="whatisVIP">
@@ -375,6 +385,7 @@ $showdata_js
 	credit/debit cards online that is charged to us by the financial gateway.
   </div>
 
+
     $action_intro
     $alertdiv
 
@@ -384,14 +395,15 @@ $showdata_js
     <div class="ctext">Click the day you want to attend the Haunted Mines.</div>
     <div id="datepick"></div>
     <div class="legend">
-      <span class="box_open">&#9633;</span> Available   &nbsp;
-      <span class="box_near">&#9633;</span> Selling out &nbsp;
-      <span class="box_full">&#9633;</span> Sold Out    &nbsp;
-      <span class="box_shut">&#9633;</span> Closed      &nbsp;
+      <span class="box_open">&#9633;</span> Discount Days &nbsp;
+      <span class="box_near">&#9633;</span> Normal Price  &nbsp;
+      <span class="box_full">&#9633;</span> Premium Night &nbsp;
+      <span class="box_shut">&#9633;</span> Closed        &nbsp;
     </div>
-    <input type="hidden" name="shoDate"    id="shoDate"    value=""/>
-    <input type="hidden" name="shoIdREG"   id="shoIdREG"   value="0"/>
-    <input type="hidden" name="shoIdVIP"   id="shoIdVIP"   value="0"/>
+    <input type="hidden" name="shoDate"  id="shoDate"  value=""/>
+    <input type="hidden" name="shoIdREG" id="shoIdREG" value="0"/>
+    <input type="hidden" name="shoIdVIP" id="shoIdVIP" value="0"/>
+    <input type="hidden" name="expect"   id="expect"   value="0"/>
 
 
     <h2>Step 2: Enter Number of Tickets</h2>
@@ -405,14 +417,14 @@ $showdata_js
             <td><span id="shoNameREG">Regular Ticket</span> 
                 <a href="#" class="explain" id="explainREG">&#9432;</a> </td>
             <td><span id="priceREG">\$--.--</span> each</td>
-            <td width="13%"><input id="ntixREG" name="ntixREG" value="0" size="2" maxlength="3" onkeyup="onlydigits(this);"/></td>
+            <td width="33%">How many?&nbsp;<input id="ntixREG" name="ntixREG" value="0" size="2" maxlength="3" onkeyup="onlydigits(this);"/></td>
             <td><span id="ntixStateREG">&nbsp;</span>
           </tr>
           <tr>
             <td><span id="shoNameVIP">VIP Ticket</span>
                 <a href="#" class="explain" id="explainVIP">&#9432;</a> </td>
             <td><span id="priceVIP">\$--.--</span> each</td>
-            <td width="13%"><input id="ntixVIP" name="ntixVIP" value="0" size="2" maxlength="3" onkeyup="onlydigits(this);"/></td>
+            <td width="33%">How many?&nbsp;<input id="ntixVIP" name="ntixVIP" value="0" size="2" maxlength="3" onkeyup="onlydigits(this);"/></td>
             <td><span id="ntixStateVIP">&nbsp;</span>
           </tr>
           <tr>
@@ -520,8 +532,6 @@ $showdata_js
 			    </select>
                 <select name="expy">
 			        <option selected="selected" value="0">year</option>
-			        <option value="12">2012</option>
-			        <option value="13">2013</option>
 			        <option value="14">2014</option>
 			        <option value="15">2015</option>
 			        <option value="16">2016</option>
@@ -530,6 +540,7 @@ $showdata_js
 			        <option value="19">2019</option>
 			        <option value="20">2020</option>
 			        <option value="21">2021</option>
+			        <option value="22">2022</option>
 			    </select>
 		    </span></td>
 	      </tr>
@@ -542,369 +553,25 @@ $showdata_js
         </table>
       </div>
 
-    <h3>Others are purchasing tickets right now, 
-    and may get these tickets before you do. &nbsp;  Act fast!</h3>
+    <h2>Step 5: Agree to Conditions</h2>
+      <div class="conditions">
+      By checking the box below and placing this order, you agree to the following:
+        <ul>
+          <li>Tickets are valid ONLY for the date purchased -- as printed on the ticket.
+          <li>Ticket quantities are limited and shows may SELL OUT.</li>
+          <li><b>NO REFUNDS</b>.</li>
+          <li><b>NO EXCHANGES</b>.</li>
+          <li>You won't run with scissors.</li>
+          <li>You'll be kind to monsters, especially on Halloween.</li>
+          <li>You'll clean your room and thank your parents often.</li>
+        </ul>
+        For full details, see our <a href="/hmTix.html" target="_blank">Ticket Policy</a> page.
+      </div>
+      <div id="agree" class="ui-helper-reset ui-widget-content ui-corner-all">
+        <input type="checkbox" id="agreecheck" onclick="tally_order();"> &nbsp; Yes, I agree to the ticket policy.
+      </div>
 
     <div id="submits">
-     <span class="small">&nbsp;By clicking the Buy Tickets button below, 
-        you agree to our <a href="/hmTix.html">Ticket Policy</a>.</span><br/>
-     <input type="submit" name="cancel"      value=" Cancel Order " style="float:left"
-         onclick="\$(&quot;#tixForm&quot;).validationEngine(&quot;detach&quot;);" id="cancel" />
-     <input type="submit" name="do_purchase" value=" Buy Tickets "  style="float:right" id="buytix" />
-    </div>
-
-    <input type="hidden" name="seqId" value="$seqId"/>
-    <input type="hidden" name="sig"   value="$sigId"/>
-    <input type="hidden" name="step"  value="tix"/>
-
-  </form>
-
-  <p class="ctext small">
-	 For ticketing assistance, please email 
-        Tickets<img src="/htx/img/at.bmp" border="0" width="9px"/>HauntedMines.org
-  </p>
-^;
-    print $q->end_html;
-
-    return 0;
-}
-
-#
-# Swap Tickets second page
-#
-sub _page_swp {
-    my $q        = shift;
-    my $alert    = shift || q{};
-    my $alertdiv = $alert ? qq{\t<div class="alert">\n$alert\n\t</div>} : q{};
-
-    # Dummy showdata so our js code is simpler
-    print qq^
-  <script type="text/javascript">
-    function show_data() {return {};}
-  </script>
-^;
-
-    # check email addresses
-    my $email  = $q->param("email");
-    my $echeck = $q->param("emailcheck");
-    $email  =~ s/^\s+//sm;    # trim leading
-    $email  =~ s/\s+$//sm;    # trim trailing
-    $echeck =~ s/^\s+//sm;    # trim leading
-    $echeck =~ s/\s+$//sm;    # trim trailing
-    _emit_bad_code(
-        $q,
-        "Bad Email Address",
-        "The given email address is missing, appears to be invalid, "
-            . "or does not match the repeated email address.  "
-            . "We require a valid email address to exhange tickets."
-    ) if (!$email || $email !~ m{$RE_EMAIL}i || (lc($echeck) ne lc($email)));
-
-    # Check the pickup code
-    my $pikCode = $q->param("pcode");
-    if ($pcode) {
-        my ($trnId, $trnPickupCode) = unpickup($pikCode);
-        _emit_bad_code($q) if !$trnId || !defined($trnPickupCode);
-        $pikCode = sprintf '%d-%5.5d', $trnId, $trnPickupCode;    # make it pretty for recording
-    }
-
-    # Cleanup ticket numbers, if any given
-    my $tixnos = join(q{,}, split(/[\s,;\/\:\.]+/sm,$q->param("tixnos")||q{}));
-
-    _emit_bad_code(
-        $q,
-        "Missing Pickup Code or Ticket Numbers",
-        "You must supply a pickup code or a list of ticket numbers "
-            . "to do an exchange."
-    ) if !$pcode || $tixnos;
-
-#pcode tixnos email emailcheck
-
-### WORKING HERE
-
-    # Build a progress area on the page
-    $tix_proc_open = 1;
-    print $q->start_div({id => "tix_proc"});
-    print $q->h2("Verifying exchange, please wait...");
-    print $q->start_pre;
-    my $cmd = "htx-swaptix  -m a@b -s 120 -p 1564-26287 -n 1502020096,1502094691,1501741660,1501816703 -z -v";
-    my $out = qx($cmd 2>&1);
-    $q->_close_prog();
-
-    # Page Items
-    my $action_intro = q^<h1>Exchange Tickets</h1>
-    <p>You may exchange tickets for another day, up until 36 hours before 
-    the show time on your current tickets.  Enter your current ticket information,
-    select the new day, verify any additional costs, and if necessary,
-    then enter payment information for the additional cost.
-    Your old tickets will be voided and you will be issued tickets for the new day.
-    </p>^;
-
-    # The page body
-    my $sigId = psig('tix');
-    print qq^
-  <script type="text/javascript">
-    function show_data() {
-        return {
-$showdata_js
-        };
-    }
-    setInterval(tally_order, 3000);
-  </script>
-
-  <div class="funcs">
-   <a id="fhome" href="/">Home Page</a>
-   <a id="fpik"  href="#">Enter Pickup Code</a>
-   <a id="fswap" href="?step=swp">Exchange Tickets</a>
-<!--   <a id="fupg"  href="?step=upg">Upgrade Tickets</a> -->
-   <a id="fpol"  href="/hmTix.html">Ticket Policy</a>
-  </div>
-
-  <div id="pikInfo" style="display:none">
-    <p>Pickup codes let you view and print your tickets online, 
-    whether purchased from the ticket booth, purchased on-line, or awarded to you. 
-    Tickets will be emailed to the address you supply so you can print them yourself. </p>
-     <form action="https://hauntedmines.org/cgi/htxTix.cgi" method="post">
-      <table>
-        <tr>
-         <td align="right">Pickup Code:&nbsp;</td>
-         <td><input name="pcode" type="text" maxlength="13" size="10"/></td>
-        </tr>
-        <tr>
-         <td align="right">E-Mail Address:&nbsp;</td>
-         <td><input name="email" type="text" maxlength="255" size="28"/></td>
-        </tr>
-        <tr>
-         <td align="right">Repeat E-Mail:&nbsp;</td>
-         <td><input name="emailcheck" type="text" maxlength="255" size="28"/></td>
-        </tr>
-        <tr>
-         <td colspan="2" align="center"><input type="submit" name="getpik" id="getpik" value="Submit"/></td>
-        </tr>
-      </table>
-      <input type="hidden" name="step" value="pik"/>
-     </form>
-  </div>
-
-  <div id="swapInfo" style="display:none">
-    <p>You may exchange tickets for another day up until 36 hours before 
-    the show date and time on the tickets.  Enter the pickup code from your
-    receipt to exchange all those tickets, or enter individual ticket numbers:</p>
-
-     <form action="https://hauntedmines.org/cgi/htxTix.cgi" method="post">
-      <table>
-        <tr>
-         <td align="right">Pickup Code:&nbsp;</td>
-         <td><input name="pcode" type="text" maxlength="13" size="10"/></td>
-        </tr>
-        <tr>
-         <td align="right" id="swaptixnolabel">Ticket Numbers:&nbsp;</td>
-         <td><textarea name="tixnos" rows="4" cols="28"/>&nbsp;</textarea></td>
-        </tr>
-
-        <tr>
-         <td align="right">E-Mail Address:&nbsp;</td>
-         <td><input name="email" type="text" maxlength="255" size="28"/></td>
-        </tr>
-        <tr>
-         <td align="right">Repeat E-Mail:&nbsp;</td>
-         <td><input name="emailcheck" type="text" maxlength="255" size="28"/></td>
-        </tr>
-        <tr>
-         <td colspan="2" align="center"><input type="submit" name="doswap" id="doswap" value="Next: Verify Tickets"/></td>
-        </tr>
-      </table>
-      <input type="hidden" name="step" value="swp"/>
-     </form>
-  </div>
-
-  <div title="About VIP Tickets" id="whatisVIP">
-	VIP ticket holders are admitted to the haunt at a faster rate than Regular ticket holders.
-	These tickets cost a bit more but are a good choice if you
-	want to impress your date, or just can't wait to be scared!
-  </div>
-  <div title="About Regular Tickets" id="whatisREG">
-	Regular Tickets let you experience the whole haunt,
-	but you may need to wait to let VIP ticket holders go in ahead of you.
-	These tickets are your best value.
-  </div>
-  <div title="About Service Charges" id="whatisServiceCharge">
-	The service charge covers the additional cost of processing
-	credit/debit cards online that is charged to us by the financial gateway.
-  </div>
-
-    $action_intro
-    $alertdiv
-
-  <form method="post" action="htxTix.cgi" enctype="multipart/form-data" id="htxForm">
-
-    <h2>Step 1: Select Day</h2>
-    <div class="ctext">Click the day you want to attend the Haunted Mines.</div>
-    <div id="datepick"></div>
-    <div class="legend">
-      <span class="box_open">&#9633;</span> Available   &nbsp;
-      <span class="box_near">&#9633;</span> Selling out &nbsp;
-      <span class="box_full">&#9633;</span> Sold Out    &nbsp;
-      <span class="box_shut">&#9633;</span> Closed      &nbsp;
-    </div>
-    <input type="hidden" name="shoDate"    id="shoDate"    value=""/>
-    <input type="hidden" name="shoIdREG"   id="shoIdREG"   value="0"/>
-    <input type="hidden" name="shoIdVIP"   id="shoIdVIP"   value="0"/>
-
-
-    <h2>Step 2: Enter Number of Tickets</h2>
-      <div id="ntix" class="ui-helper-reset ui-widget-content ui-corner-all">
-		<table id="ntixtable">
-          <tr>
-            <td>Selected Date</td>
-            <td colspan="3"><span id="datewant"><font color="red">-- Select Day Above --</font></span></td>
-          </tr>
-          <tr>
-            <td><span id="shoNameREG">Regular Ticket</span> 
-                <a href="#" class="explain" id="explainREG">&#9432;</a> </td>
-            <td><span id="priceREG">\$--.--</span> each</td>
-            <td width="13%"><input id="ntixREG" name="ntixREG" value="0" size="2" maxlength="3" onkeyup="onlydigits(this);"/></td>
-            <td><span id="ntixStateREG">&nbsp;</span>
-          </tr>
-          <tr>
-            <td><span id="shoNameVIP">VIP Ticket</span>
-                <a href="#" class="explain" id="explainVIP">&#9432;</a> </td>
-            <td><span id="priceVIP">\$--.--</span> each</td>
-            <td width="13%"><input id="ntixVIP" name="ntixVIP" value="0" size="2" maxlength="3" onkeyup="onlydigits(this);"/></td>
-            <td><span id="ntixStateVIP">&nbsp;</span>
-          </tr>
-          <tr>
-            <td>Discount Code</td>
-            <td colspan="3"><input id="dc" name="dc" value="" size="9" maxlength="9" onkeyup="onlydigits(this);"/></td>
-          </tr>
-        </table>
-      </div>
-
-
-    <h2>Step 3: Verify Your Order</h2>
-      <div id="order" class="ui-helper-reset ui-widget-content ui-corner-all">
-		<table id="ordertable">
-			<thead>
-				<tr id="orderhead">
-					<th width="10%">Quantity</th>
-					<th>Ticket and Show</th>
-					<th width="13%">Cost Each</th>
-					<th width="15%">Line Total</th>
-				</tr>
-			</thead>
-			<tbody id="orderbody">
-				<tr>
-					<td align="center" colspan="4"><br/>-- No Tickets Selected Yet --<br/>&nbsp;</td>
-				</tr>
-			</tbody>
-            <tfoot id="orderfoot">
-		  	  <tr>
-				<td align="right" colspan="3">Subtotal: </td>
-				<td width="15%" align="right" id="ordersubtotal">\$0.00</td>
-			  </tr>
-	      	  <tr>
-				<td align="right" colspan="3">Tax: </td>
-				<td width="15%" align="right" id="ordertax">\$0.00</td>
-			  </tr>
-			  <tr>
-				<td align="right" colspan="3">
-                    <a href="#" class="explain" id="explainServiceCharge">&#9432;</a>
-                    Service Charge:</td>
-				<td width="15%" align="right" id="ordercharge">\$0.00</td>
-			  </tr>
-			  <tr>
-				<td align="right" colspan="3">Total: </td>
-				<td width="15%" align="right" id="ordertotal">\$0.00</td>
-			  </tr>
-            </tfoot>
-		</table>
-      </div>
-
-
-    <h2>Step 4: Enter Payment Information</h2>
-      <p>You are purchasing tickets that are only good for the selected night.<br/>
-      Be certain this is the night you wish to attend - these tickets are NOT valid on other nights!
-      </p>
-      <div id="pay" class="ui-helper-reset ui-widget-content ui-corner-all">
-        <table id="paytable">
-	      <tr>
-		    <td>Name on Card</td>
-		    <td><input type="text" id="nameoncard" name="nameoncard"
-                   size="32" maxlength="80"
-                   class="payinfo validate[required]" /></td>
-	      </tr>
-	      <tr>
-		    <td>Your Email</td>
-		    <td><input type="text"  id="email" name="email"
-                   size="40" maxlength="127"
-                   class="payinfo validate[required,custom[email]]" />
-	      </tr>
-	      <tr>
-		    <td>Repeat Email</td>
-		    <td><input type="text" id="emailcheck" name="emailcheck"
-                   size="40" maxlength="127" 
-                   class="payinfo validate[required,equals[email]]" /></td>
-	      </tr>
-	      <tr>
-		    <td>Billing ZIP Code</td>
-		    <td><input type="text" id="zip" name="zip"
-                   size="9" maxlength="14"
-                   class="payinfo validate[required,custom[onlyNumberSp]]" /></td>
-	      </tr>
-	      <tr>
-		    <td>Credit Card Number</td>
-		    <td><input type="text" id="acctnum" name="acctnum"
-                   size="24" maxlength="24"
-                   class="payinfo validate[required,custom[creditcard]]" />
-                   (MC, Visa, Discover only)</td>
-	      </tr>
-	      <tr>
-		    <td>Expiration Date</td>
-		    <td><span>
-			    <select name="expm">
-			        <option selected="selected" value="0">month</option>
-			        <option value="01">01 - January</option>
-			        <option value="02">02 - February</option>
-			        <option value="03">03 - March</option>
-			        <option value="04">04 - April</option>
-			        <option value="05">05 - May</option>
-			        <option value="06">06 - June</option>
-			        <option value="07">07 - July</option>
-			        <option value="08">08 - August</option>
-			        <option value="09">09 - September</option>
-			        <option value="10">10 - October!</option>
-			        <option value="11">11 - November</option>
-			        <option value="12">12 - December</option>
-			    </select>
-                <select name="expy">
-			        <option selected="selected" value="0">year</option>
-			        <option value="12">2012</option>
-			        <option value="13">2013</option>
-			        <option value="14">2014</option>
-			        <option value="15">2015</option>
-			        <option value="16">2016</option>
-			        <option value="17">2017</option>
-			        <option value="18">2018</option>
-			        <option value="19">2019</option>
-			        <option value="20">2020</option>
-			        <option value="21">2021</option>
-			    </select>
-		    </span></td>
-	      </tr>
-	      <tr>
-		    <td>Security Code on Back</td>
-		    <td><input type="text" id="cardcode" name="cardcode"
-                   size="7" maxlength="7"
-                   class="payinfo validate[required,custom[onlyNumberSp]]" /></td>
-	      </tr>
-        </table>
-      </div>
-
-    <h3>Others are purchasing tickets right now, 
-    and may get these tickets before you do. &nbsp;  Act fast!</h3>
-
-    <div id="submits">
-     <span class="small">&nbsp;By clicking the Buy Tickets button below, 
-        you agree to our <a href="/hmTix.html">Ticket Policy</a>.</span><br/>
      <input type="submit" name="cancel"      value=" Cancel Order " style="float:left"
          onclick="\$(&quot;#tixForm&quot;).validationEngine(&quot;detach&quot;);" id="cancel" />
      <input type="submit" name="do_purchase" value=" Buy Tickets "  style="float:right" id="buytix" />
@@ -934,7 +601,6 @@ sub _page_pik {
     my $alert = q{};
 
     # Dummy showdata so our js code is simpler
-### TODO: change to real showdata, for possible show selection
     print qq^
   <script type="text/javascript">
     function show_data() {return {};}
@@ -959,7 +625,7 @@ sub _page_pik {
     # Check the pickup code
     my $pikCode = $q->param("pcode");
     my ($trnId, $trnPickupCode) = unpickup($pikCode);
-    _emit_bad_code($q) if !$trnId || !defined($trnPickupCode);
+    _emit_bad_code($q) if (!$trnId || !defined($trnPickupCode));
     $pikCode = sprintf '%d-%5.5d', $trnId, $trnPickupCode;    # make it pretty for recording
 
     # Lookup the transaction
@@ -973,30 +639,10 @@ sub _page_pik {
         && _emit_bad_code($q)
         if $trn->phase() ne $TRN_PHASE_FIN;
 
-    # Are there tickets that need show selection? (shoId==0?)
-        # Based on the price paid for the tickets (in the sale record),
-        # indicate which shows are available for them to select on the 
-        # calendar (or just do as a list).  
-        # For price upgrade shows, or VIP tixClass, indicate extra cost
-        #   needed ("VIP upgrade +$10.00") 
-
     # It's good
     _record_pickup($pikCode, $email, "OK");
     sleep 1;
-    print $q->h1("Your Transaction Was Found");
-    print $q->p("Here is your transaction summary.  "
-            . " Your ticket(s) and receipt are ready for viewing and printing.");
-
-    # Always re-create the PDF - the ticket use state may have changed
-    my $tixfile = "htx-tix-" . $trn->fmtpickup() . ".pdf";
-    my $pdffile = $ENV{DOCUMENT_ROOT} . "/tix/" . $tixfile;
-    my $cmd
-        = "../../bin/htx-pdfout --webdb --tickets --receipt --trnid "
-        . $trn->trnid()
-        . " --mailto '$email'"
-        . " --output-file $pdffile";
-    my $out = qx($cmd 2>&1);
-    ### TODO: check status !!!
+    print $q->p("Here is your transaction summary:");
 
     # Display transaction
     $trnId = $trn->trnid();
@@ -1027,7 +673,7 @@ sub _page_pik {
     foreach my $sale ($trn->sales()) {
         my $qty = $sale->{salQuantity} || 0;
         my $nam = $sale->{salName}     || 'Tickets';
-        if ($sale->{show}) {
+        if ($sale->{show} && ($sale->{salIsDaily} || $sale->{salIsTimed})) {
             my $show = $sale->{show}; 
             my $nite = substr($show->{shoTime}, 0, 10);
             $nam .= " - Valid $nite Only";
@@ -1067,10 +713,22 @@ sub _page_pik {
       </div>
 };
 
+    # Always re-create the PDF - the ticket use state may have changed
+    print $q->p("Regenerating tickets...");
+    my $tixfile = "htx-tix-" . $trn->fmtpickup() . ".pdf";
+    my $pdffile = $ENV{DOCUMENT_ROOT} . "/tix/" . $tixfile;
+    my $cmd
+        = "../../bin/htx-pdfout --webdb --tickets --receipt --trnid "
+        . $trn->trnid()
+        . " --mailto '$email'"
+        . " --output-file $pdffile";
+    my $out = qx($cmd 2>&1);
+    ### TODO: check status !!!
+
     # Give access to the tickets
-    print $q->br;
-    print $q->p("Your tickets and full receipt have been emailed to you at $email ."
-            . "   Or, you may view and print them now (recommended):");
+    print $q->p("Your tickets and full receipt have been emailed to you at $email .",
+                $q->br,
+                "Or, you may view and print them now (recommended):");
     print $q->br;
     print $q->h3(
         {id => "get_tix"},
@@ -1093,7 +751,7 @@ sub _page_pik {
         ),
         ", or go to the ",
         a(  {   class => "ui-button ui-widget ui-state-default ui-corner-all",
-                href  => $cfg->{haunt}->{website}
+                href  => $q->url(-base => 1)
             },
             " " . $cfg->{haunt}->{name} . " home page. "
         )
@@ -1146,7 +804,7 @@ sub _emit_bad_code {
         ),
         ", or go to the ",
         a(  {   class => "ui-button ui-widget ui-state-default ui-corner-all",
-                href  => $cfg->{haunt}->{website}
+                href  => $q->url(-base => 1)
             },
             " " . $cfg->{haunt}->{name} . " home page. "
         )
@@ -1182,7 +840,7 @@ sub _page_tix {
             ),
             " again, or go to the ",
             a(  {   class => "ui-button ui-widget ui-state-default ui-corner-all",
-                    href  => $cfg->{haunt}->{website}
+                    href  => $q->url(-base => 1)
                 },
                 " " . $cfg->{haunt}->{name} . " home page. "
             )
@@ -1295,6 +953,7 @@ sub _page_tix {
     $tix_proc_open = 1;
     print $q->start_div({id => "tix_proc"});
     print $q->h2("Processing Transaction, Please Wait...");
+    print $q->h2("Do NOT refresh this page");
     print $q->start_pre;
 
     # Build transaction
@@ -1305,7 +964,7 @@ sub _page_tix {
         -trmMOD        => "auto",
         -trnRemoteAddr => $ENV{REMOTE_ADDR} || "--n/a--",
         -trnEmail      => $q->param('email') || "--n/a--",
-        -trnStation    => uc($cfg->{web}->{station_id} || $htx::transaction::TRN_STATIONS_WEB[0]),
+        -trnStation    => uc($cfg->{web}->{station} || $htx::transaction::TRN_STATIONS_WEB[0]),
     );
     exit _page_error($q, "Unable to create the transaction record: " . $trn->error)
         if $trn->error();
@@ -1323,7 +982,8 @@ sub _page_tix {
     # Add items (tickets) to the sale; this reserves the tickets
     #   Verify the requested shows as we do this.
     print "-- Reserving tickets... ";
-    my $ntix = 0;
+    my $ntix = 0;   # total number of tickets
+    my $ndsc = 0;   # number of discount-eligible ticket count
     foreach my $want (@wantshows) {
         my $qty   = $want->{qty};
         my $shoId = $want->{shoId};
@@ -1343,12 +1003,13 @@ sub _page_tix {
             itmPaid      => 0,
             itmIsTaxable => 0,
             itmIsTicket  => 1,
-            itmIsTimed   => $show->{shoIsTimed},
+            itmIsDaily   => 1||$show->{shoIsDaily}, ### FIXME! prd has daily/timed, not shows!
+            itmIsTimed   => $show->{shoIsTimed},    ### FIXME! ditto.
             tixPool      => $TIX_POOL_WEB,
         };
         $trn->add_item($item, $qty);
         $ntix += $qty;
-
+        $ndsc += $qty if $show->{shoTime} gt '2014-10-09';   # *** Yikes! Hardocded HACK - FIXME !
         if ($trn->error) {
             my $t1err = $trn->error;
             $trn->cancel;
@@ -1388,22 +1049,28 @@ sub _page_tix {
 
     # Automatic discounts
     print "-- Applying automatic discounts... ";
-    my $group_threshold = 13;                    ### TODO: Get threshold from d/b
-    if ($ntix >= $group_threshold) {
+    my $group_threshold = 10;                    ### TODO: Get threshold from d/b
+    if ($ndsc >= $group_threshold) {
+        # compute amount off
+        ### TODO: get all this from d/b
+        my $off 
+            = $ndsc >= 30? 300*$ndsc
+            : $ndsc >= 20? 200*$ndsc
+            : $ndsc >= 10? 100*$ndsc
+            : 0;
         my $item = {
             trnId        => $trn->{trnId},
             show         => undef,
             itmType      => "dsc",               ### TODO: Use constant
             itmName      => "Group Discount",    ### TODO: get from d/b
-            itmCost      => -500,                ### TODO: get from d/b
+            itmCost      => -$off,
             itmPaid      => 0,
-            itmMethod    => "FixedAmount",
             itmIsTaxable => 0,
             itmIsTicket  => 0,
             itmIsTimed   => 0,
             tixPool      => undef,
         };
-        $trn->add_item($item, $ntix - $group_threshold + 1);
+        $trn->add_item($item, 1);
         if ($trn->error) {
             my $t1err = $trn->error;
             $trn->cancel;
@@ -1418,10 +1085,22 @@ sub _page_tix {
     my $percent = $cfg->{ccw}->{ServiceChargePercent} || 0;
     my $persale = cent($cfg->{ccw}->{ServiceChargePerSale}   || 0);
     my $roundup = cent($cfg->{ccw}->{ServiceChargeRoundUpTo} || 0);
-    my $sc      = $persale + int($trn->total() * $percent / 100.0);
+    my $sc      = $persale + int($trn->total() * $percent / 100.0 + 0.5);
     $sc = int(($sc + $roundup - 1) / $roundup) * $roundup if $roundup;
     $trn->servicecharge($sc);
     $trn->retally();
+
+    # Compare expected cost to computed cost
+    my $expect = $q->param('expect') || 0;
+    if ($expect != $trn->total()) {
+        $trn->cancel;
+        my $expamt = dollars($expect);
+        my $totamt = dollars($trn->total());
+        exit _page_error($q,
+             "Eeeeek!\n"
+            ."The actual cost of the purchase ($totamt) does not match the expected cost ($expamt).  "
+            ."This transaction  has been cancelled.  Your card has NOT been charged.");
+    }
 
     # Process credit/debit card
     # we don't use htx-ccproc because the cli info is visible to other users on the system, via ps
@@ -1436,6 +1115,9 @@ sub _page_tix {
     $crg->expdate($q->param('expm') . $q->param('expy'));
 
     print "  Submitting... ";
+    my @namparts = split(/\s+/, $q->param('nameoncard') || q{}, 2);
+    my $fnam = $namparts[0];
+    my $lnam = $namparts[1];
     my %ccdat = (
         AcctNum         => $q->param('acctnum'),
         ExpDate         => $q->param('expm') . $q->param('expy'),
@@ -1449,13 +1131,19 @@ sub _page_tix {
         CustomerPresent => "FALSE",
         CardPresent     => "FALSE",
         UseWeb          => 1,
+        FirstName       => $fnam,
+        LastName        => $lnam,
+        Company         => $q->param('email'), # put email here, so the gateway doesn't do the mailing!
+        URef            => "HTX TID " . $trn->trnid,
     );
-    my $rsp = htx::cc::charge_keyed($htx, %ccdat);
+    my $rsp = htx::cc::charge($htx, %ccdat);
     print "done\n";
 
     print "  Parsing response... ";
     $crg->parse_proc($rsp);
-    $trn->cc($crg) if $rsp->{ResponseCode} == 0;    # add it to the transaction
+    $trn->cc($crg) 
+        if ($rsp->{ResponseCode} == 0)
+        || ($rsp->{ResponseCode} eq "000");    # add it to the transaction
     print "done\n";
 
     print "  Saving charge record... ";
@@ -1476,14 +1164,14 @@ sub _page_tix {
     print "done\n";
 
     # Credit card go thru?
-    if ($rsp->{ResponseCode} != 0) {
+    if (($rsp->{ResponseCode} != 0) && ($rsp->{ResponseCode} ne "000")) {
 
         # Close the processing box
         _close_prog($q);
 
         # cancel the transaction
         $trn->cancel;
-        my $t0err = $trn->error() || "Transaction $trn->{trnId} cancelled.";
+        my $t0err = $trn->error() || "Haunted transaction $trn->{trnId} cancelled.";
 
         # Nope, go back so the user can try again
         my $perhaps = q{Something is wrong with the submitted information. };
@@ -1491,7 +1179,7 @@ sub _page_tix {
             = "Something is wrong with the submitted information. "
             . "Perhaps you have mis-entered your credit/debit card number, "
             . "expiration date, or card code?  "
-            if $rsp->{ResponseCode} == 823;
+            if $rsp->{ResponseCode} eq "3-6";
         $perhaps
             = "It appears that you may have already purchased these tickets. "
             . "(Check your email).  If you really do intend to repeat another of the same "
@@ -1499,7 +1187,7 @@ sub _page_tix {
             . "the amount charged is different... for example, a few more or less tickets.  "
             . "This duplicate transaction check is a restriction imposed by your financial "
             . "institution.  "
-            if $rsp->{ResponseCode} == 813;
+            if $rsp->{ResponseCode} eq "3-11";
         my $alert
             = "<h1>Could Not Charge Your Card</h1>" . "<p> " 
             . $perhaps
@@ -1586,6 +1274,7 @@ sub _page_tix {
     $ending =~ s/[^\d]//g;
     my $amount_charged = dollar($crg->amount_charged());
     print $q->h1("Purchase Complete");
+    print $q->h2("Do NOT refresh this page -- avoid duplicate charges!");
     print $q->br;
 
     my $trnId    = $trn->trnid();
@@ -1675,7 +1364,7 @@ sub _page_tix {
 
     print $q->p("If you lose the email and the PDF available from this page, "
             . "you may still retrieve your tickets using the below Pickup Code.  "
-            . "Save it in a safe place:");
+            . "Treat this code like cash - save it in a safe place:");
     my $pcode = $trn->fmtpickup();
     print $q->h3({id => "pcode"}, "Pickup Code: $pcode");
     print $q->br;
@@ -1690,12 +1379,13 @@ sub _page_tix {
         ),
         ", or go to the ",
         a(  {   class => "ui-button ui-widget ui-state-default ui-corner-all",
-                href  => $cfg->{haunt}->{website}
+                href  => $q->url(-base => 1)
             },
             " " . $cfg->{haunt}->{name} . " home page. "
         )
     );
 
+    print $q->h2("Do NOT refresh this page -- avoid duplicate charges!");
     print $q->end_html;
     return 0;
 }

@@ -494,7 +494,7 @@ sub print_ticket_T055020 {
         = $this->{tixNote}
         || $cfg->{haunt}->{arrival_policy}
         || q{Please arrive 5 minutes early.};
-    $rfstmt = "Early Season runs thru October 5th"
+    $rfstmt = "Early Season runs thru October 9th"
         if $shoClass =~ m/^.ES$/;     # *** FIXME - A real hack!!!
 
     # Special for "Parade of Haunts"
