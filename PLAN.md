@@ -1,0 +1,201 @@
+# HaunTix v2 Plan
+
+Living document. Started Dec 10th, 2026.
+
+## 1. Targets
+
+- **Throughput:** at least 4–5 complete transactions per minute per station;
+  faster is better. The UI and database must never be what the line waits on.
+  Each sale's time budget belongs to the customer, the card tap and the printer.
+- **Ease of use:** a seasonal attendant is productive after a 5-minute
+  walkthrough. One main screen; pop-ups only for payment and exceptions.
+- **Offline-first:** a station keeps selling with no network: no LAN, no
+  internet, no Square, no Ticket Tailor. Cash sales always work, and card sales
+  need only the Terminal's own link to Square.
+- **General purpose:** no haunt- or farm-specific logic in code. Venue,
+  events, sessions, products, prices, discounts and printed text are all
+  configuration or database rows.
+- **First deployment:** Fall Mountain Farm, fall season 2027, 2–3 booth
+  stations plus an off-site replica at home.
+
+## 2. Key decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Repository | Keep `spook/HaunTix`; v1 frozen at tag `v1.0`; delete `HaunTix2` | Keeps the URL and history. A rename later is allowed (GitHub redirects). |
+| Language | Perl 5 | Reuses the v1 domain modules. Speed is bound by I/O and people, not the CPU. It's also the house language for farm tooling. |
+| GUI | GTK3 via `libgtk3-perl`, fullscreen, CSS-themed | Mature and packaged on Debian, Ubuntu and Raspberry Pi OS. Touch-capable. Keep the UI layer thin so a later GTK4 move is cheap. |
+| Online sales | Ticket Tailor (TT) | Already in use at the farm. The v1 web component is dropped. |
+| Card payments | Square Terminal + Terminal API | The only Square card hardware usable from Linux. It does tap, chip and swipe, and can be tested in the sandbox without hardware. |
+| Database | MariaDB per station, async multi-source replication | Galera blocks writes on a node cut off from the cluster, which is unacceptable at a till. |
+| License | MIT | |
+
+## 3. Architecture
+
+```
+ ┌──────────── Booth LAN (farm CPE / Ubiquiti P2P) ────────────┐
+ │                                                             │
+ │  Station A               Station B               Station C  │
+ │  ┌───────────────┐      ┌───────────────┐                   │
+ │  │ hauntix-pos   │      │ hauntix-pos   │       ...         │
+ │  │ (GTK3)        │      │               │                   │
+ │  │ MariaDB  ◄────┼─────►│ MariaDB  ◄────┼──►                │
+ │  └──┬──┬──┬──┬───┘      └───────────────┘                   │
+ │     │  │  │  └ USB 2D scanner                               │
+ │     │  │  └─── receipt printer ── cash drawer               │
+ │     │  └────── ticket / wristband printer                   │
+ │     └───────── Square Terminal (Wi-Fi/Ethernet, own link)   │
+ └─────┬───────────────────────────────────────────────────────┘
+       │ HTTPS (direct or via proxy): Ticket Tailor API, Square API
+       │ WireGuard: replication to home
+       ▼
+  Off-site replica (home)  ── reports, backups, accounting export
+```
+
+### 3.1 Data model (v2 sketch)
+
+Extends the v1 schema (`share/sql/hauntix_create.sql`) with:
+
+- **venue**: name, address, receipt and ticket text, policies. Replaces the
+  `[haunt]` config section.
+- **event / session**: what is sold for which day or time slot, with
+  capacity. Generalises v1 `shows`. Maps 1:1 to TT events or event series
+  occurrences where one exists.
+- **product**: admission tiers, add-ons (Ani-Feed, hayride, s'mores),
+  retail, with price and tax class. Maps to TT ticket types where relevant.
+- **tt_issued_ticket**: local mirror of TT issued tickets (barcode, order,
+  event, status, checked-in state), for offline scan validation.
+- **station / drawer / shift**: per-station cash drawer with open and close
+  counts, over/short.
+- **outbox**: queued external calls (TT check-ins, etc.) for when the
+  network returns.
+
+Keys: globally unique, station-prefixed (as v1's `trnId` was), or UUIDs.
+No reliance on `auto_increment_offset`. Rows are owned by the station that
+wrote them. Tables are insert-mostly; state changes go in as new rows, not
+updates, wherever practical, so replication cannot conflict.
+
+### 3.2 Replication
+
+- Every station runs MariaDB and writes only to its own server.
+- Each station replicates every other station's writes (multi-source async
+  replication, one channel per peer). GTIDs use a distinct `server_id` and
+  `gtid_domain_id` per station.
+- Home runs a read-only replica of all stations over WireGuard (outbound UDP
+  from the farm). If WireGuard is blocked, the fallback is a periodic
+  `mariadb-dump` shipped over HTTPS through the proxy.
+- Cross-station capacity is eventually consistent. TT holds the
+  authoritative online limits; booth limits are soft with an on-screen
+  warning (v1's `pos.warn_amount` pattern).
+
+### 3.3 Ticket Tailor integration
+
+- **Sync in (poll):** events, occurrences, ticket types, orders and issued
+  tickets, kept in local tables. The API allows 5,000 requests per 30 minutes,
+  which is ample. Incremental sync uses `updated_at` / pagination cursors.
+- **Scan at POS:** the scanner acts as a keyboard. The barcode is looked up
+  locally, the screen shows the holder, ticket type, date and the
+  valid/used/wrong-day verdict, and the TT check-in is POSTed through the
+  outbox. It works offline against the local mirror.
+- **Capacity sharing:** booth sales per day feed the online-limit logic
+  already used by the farm's site-status tooling, so web and booth don't
+  oversell together.
+- **Reporting:** TT and booth counts land in one database, which can feed the
+  farm's daily tix-counts reconciliation directly.
+- **To verify:** whether the TT API can create orders and issued tickets.
+  If yes, booth sales can optionally be mirrored into TT. If no, TT stays
+  web-only and HaunTix shares only counts.
+
+### 3.4 Square
+
+- The Square Terminal pairs with the station via the Devices API, and each
+  station has its own Terminal.
+- Flow: POS creates a Terminal checkout for the amount → the customer taps,
+  inserts or swipes on the Terminal → the POS polls the checkout status (no
+  inbound webhook needed at the farm) → completed, cancelled or timed out.
+- Item detail goes into the Square order so Square-side reporting and
+  reconciliation stay itemised.
+- Develop against the Square sandbox; no hardware needed until integration.
+
+### 3.5 Network and proxy
+
+- All outbound HTTP goes through one module (`htx::net` or similar) that
+  honours `HTTPS_PROXY` / `NO_PROXY` and a config override, with timeouts and
+  retry policy in one place.
+- Station-to-station traffic (MariaDB replication, :3306) stays on the LAN
+  and never goes through the proxy.
+
+### 3.6 Printing and peripherals
+
+- Receipt printer: ESC/POS thermal (Epson TM-T88/T20 class) on USB or
+  Ethernet. The v1 driver `lib/htx/drv_epson_tm88.pm` is the starting point.
+- Cash drawer: RJ12 to the receipt printer, kicked by an ESC/POS pulse.
+- Ticket printer: thermal ticket stock (Boca Lemur-class, FGL language; or
+  Datamax DPL as in v1's `drv_dpl.pm`). To decide (§6).
+- Wristbands: pre-printed stock, or a thermal wristband printer. To decide (§6).
+- Scanner: USB 2D imager that reads phone screens (Zebra DS2208 /
+  Honeywell 1470g class), in keyboard-wedge mode.
+
+### 3.7 Naming (rename-safe)
+
+The product name appears in one constant and in the package name only.
+Modules stay in the short, neutral `htx::` namespace, and paths stay generic
+(`/etc/htx`, `/usr/share/htx`). A repo or product rename touches a handful of
+lines.
+
+## 4. What to reuse from v1
+
+| v1 piece | v2 fate |
+|---|---|
+| `htx::transaction`, `sale`, `ticket`, `charge`, `show`, `db` | Port and generalise; keep the object shapes |
+| `pos_*` / `pop_*` Tk widgets | Rewrite in GTK3; keep the screen flow, which was proven at volume |
+| `drv_epson_tm88`, `drv_dpl` | Port mostly as is |
+| `htx-report*`, `htx-void`, `htx-swaptix` | Port to the new schema |
+| `htx-sync` (web↔booth) | Replaced by MariaDB replication + TT sync |
+| `cc.pm`, `pop_cc.pm` (X-Charge / keyed cards) | Replaced by Square Terminal |
+| Web component | Dropped (TT) |
+| Serial ELO touchscreen | Dropped (USB HID touch) |
+
+## 5. Phases
+
+1. **Foundation:** cpanfile, test harness (`prove -l t`), schema v2 +
+   migrations, config format, `htx::net`, logging. CI-free local tests.
+2. **POS skeleton:** GTK3 fullscreen main screen, product grid from DB,
+   cart, cash tender, receipt print, drawer kick. Time each step; set a
+   latency budget (tap→screen < 50 ms).
+3. **Replication:** two-station + home lab on VMs or spare boxes;
+   partition and recovery drills.
+4. **Square Terminal:** sandbox integration, then a real device.
+5. **Ticket Tailor:** sync-in, local mirror, scan-and-check-in, capacity feed.
+6. **Printing:** ticket and wristband formats.
+7. **Ops:** shifts, drawer counts, voids, reprints, end-of-day reports,
+   accounting export for the farm ledger.
+8. **Packaging:** Debian package, station provisioning script, kiosk-mode
+   session (auto-login, auto-start, no desktop).
+9. **Dress rehearsal:** load test at more than 5 transactions per minute per
+   station with real hardware before opening day.
+
+## 6. Open questions
+
+- Ticket printer model and stock: what prints at the farm booth today?
+- Wristbands: pre-printed, or printed per sale?
+- Station hardware: N100 mini-PC (recommended) vs. Raspberry Pi 5 with SSD.
+- Touchscreen model: 15–15.6", HDMI + USB-HID touch; readable in sunlight.
+- TT API: can it create orders? (§3.3)
+- Square Terminal count and network (Wi-Fi vs. Ethernet in the booth).
+- Tax handling per product class.
+- Is the old SVN repository (`dev.svn`) recoverable from any backup? If so,
+  its 237 revisions could replace the reconstructed pre-2015 history.
+
+## 7. Hardware shopping list (draft, to research)
+
+| Item | Qty | Notes |
+|---|---|---|
+| Station PC | 3 | N100 mini-PC, 8–16 GB, SSD |
+| Touchscreen | 3 | 15.6" HDMI + USB touch |
+| Square Terminal | 3 | One per station |
+| Receipt printer | 3 | ESC/POS, USB/Ethernet, with drawer port |
+| Cash drawer | 3 | RJ12, printer-driven |
+| 2D barcode scanner | 3 | Reads phone screens |
+| Ticket / wristband printer | 1–3 | Depends on §6 |
+| UPS | 1–3 | Booth power is not guaranteed |

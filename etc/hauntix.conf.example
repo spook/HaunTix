@@ -67,7 +67,7 @@ name:   hauntix
 host:   stretch
 port:   3306
 user:   hauntix
-pass:   some.password.goes.here
+pass:   xxxxxxxx
 auto_increment_increment:   7
 auto_increment_offset:      4
 
@@ -78,15 +78,15 @@ name:   hauntix
 host:   your.host.server.fqdn
 port:   3306
 user:   hauntix
-pass:   some.password.goes.here
+pass:   xxxxxxxx
 auto_increment_increment:   7
 auto_increment_offset:      5
 
 # Credit card - retail (CP)
 [ccr]
 url:            https://test.authorize.net/gateway/transact.dll
-login:          zzzzzzzzzz
-tran_key:       zzzzzzzzzzzzzzzz
+login:          xxxxxxxx
+tran_key:       xxxxxxxx
 device_type:    4
 test_request:   no
 SigLimit:       100.00
@@ -97,8 +97,8 @@ ServiceChargeRoundUpTo: 0.50
 # Credit card processing - web (CNP)
 [ccw]
 url:            https://test.authorize.net/gateway/transact.dll
-login:          zzzzzzzzzz
-tran_key:       zzzzzzzzzzzzzzzz
+login:          xxxxxxxx
+tran_key:       xxxxxxxx
 test_request:   no
 ServiceChargePerSale: 0.25
 ServiceChargePercent: 2.25

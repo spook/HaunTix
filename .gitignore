@@ -1,0 +1,27 @@
+# Local-only archive of pre-2015 material (hardware refs, old configs,
+# customer data). Never commit.
+/old-htx/
+
+# Local station configuration; only the .example is tracked
+/etc/hauntix.conf
+/etc/*.local.conf
+
+# Editor and build debris
+*~
+*.swp
+*.bak
+/blib/
+/_build/
+/Build
+/MYMETA.*
+/Makefile
+/pm_to_blib
+/cover_db/
+/.prove
+/debian/hauntix/
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/*.substvars
+/debian/*.debhelper
+/debian/*.log
