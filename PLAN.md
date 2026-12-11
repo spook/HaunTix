@@ -237,6 +237,12 @@ lines.
    check-in, on a ticket Steve picks, before the gate goes live.
    Open: the farm has an event (occurrence) per day, 75+ a season, so
    listing them in `event_ids` is clumsy; sync by series or date range next.
+   *Next, agreed Dec 10th, 2026:* gate lookup for a guest without a
+   barcode, by holder name, email, order number or ticket number. A hit
+   opens the whole order, so a group arriving together is checked in at
+   once. Order number is TT's with `or_` in front (`ext_order_id`). Name
+   and email lookups need TT's "hide personal data" off for the key and
+   holder details kept locally; decide that before building those two.
    *Core done Dec 10th, 2026, as plug-ins:* `htx::online` (base),
    `htx::online::tt` (paged sync, check-ins), `htx::admit` (verdicts ok,
    used, void, wrong day, unknown; every scan recorded), `htx::outbox`,
