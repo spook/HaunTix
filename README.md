@@ -29,6 +29,7 @@ anything else that sells timed or daily admission at a booth.
 | Printing | Thermal tickets, receipts, wristbands |
 | Data | MariaDB on every station, async multi-source replication between stations, plus an off-site replica |
 | Network | Outbound API calls can go through an HTTP(S) proxy |
+| Secrets | API keys and tokens are gpg-sealed at rest in `/etc/htx/keys` (`[secrets] dir`), opened by a passphrase file there; `bin/htx-seal` seals them. Setup: `perldoc bin/htx-seal`, `perldoc htx::secret` |
 
 ## Repository layout
 

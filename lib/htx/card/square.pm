@@ -4,6 +4,7 @@ use warnings;
 use parent 'htx::card';
 use Carp qw(croak);
 use htx::http;
+use htx::secret;
 
 my %STATE = (
     PENDING          => 'pending',
@@ -27,31 +28,11 @@ sub make_http {
     #>>>
 }
 
-# Access token: [square] access_token, else a gpg-sealed file (token_gpg + token_passphrase)
-# The sealed plaintext is two lines, environment label then token; the label must match sandbox
+# Access token: plain or gpg-sealed (see htx::secret); the label must match sandbox
 sub _token {
     my ($self) = @_;
-    my $tok = $self->setting('access_token');
-    return $tok
-        if defined $tok && $tok ne q{};
-    my $file = $self->{cfg}->need("$self->{name}.token_gpg");
-    my $pass = $self->{cfg}->need("$self->{name}.token_passphrase");
     my $want = $self->setting('sandbox') ? 'sandbox' : 'production';
-    #<<<
-    open my $fh, '-|', $self->setting('gpg', '/usr/bin/gpg'),
-        qw(--batch --quiet --decrypt --passphrase-file), $pass, $file
-        or croak "Square token: cannot run gpg: $!";
-    #>>>
-    my $label = <$fh>;
-    $tok = <$fh>;
-    close $fh;
-    croak "Square token: gpg could not open $file"
-        if !defined $tok;
-    chomp $label;
-    chomp $tok;
-    croak "Square token: $file is sealed for '$label', but this station wants '$want'"
-        if $label ne $want;
-    return $tok;
+    return htx::secret->get($self->{cfg}, $self->{name}, 'access_token', $want);
 }
 
 # Square API headers (pinned API version)
@@ -129,10 +110,8 @@ a decline shows on the Terminal and leaves the checkout open for another
 try or a cancel.
 
 Settings in C<[square]>: C<access_token> (keep it in a local,
-unshared config file) or, instead, C<token_gpg> plus C<token_passphrase>:
-a gpg-symmetric file whose plaintext is the environment label
-(C<sandbox> or C<production>) then the token, decrypted over a pipe on
-first use and checked against C<sandbox>; C<device_id> (required; from pairing with the
+unshared config file, or sealed: C<access_token_gpg>, see L<htx::secret>;
+the sealed label must be C<sandbox> or C<production> to match C<sandbox>); C<device_id> (required; from pairing with the
 Devices API), and optional C<sandbox>, C<currency>, C<api_version>,
 C<base>, C<proxy>, C<timeout>.
 

@@ -50,12 +50,15 @@ htx::schema->migrate($dbh, 'share/sql/v2');
 my $today = strftime('%Y-%m-%d', localtime);
 #<<<
 my $f = FakeHTTP->new(
-    json(qq({"data":[{"id":"it_1","barcode":"111","status":"valid","event_start":"$today 10:00:00","full_name":"Pat"},
-                     {"id":"it_2","barcode":"222","status":"valid","event_start":"$today 10:00:00"}],
+    json(qq({"id":"ev_9","start":{"iso":"${today}T10:00:00-06:00"}})),
+    json(qq({"data":[{"id":"it_1","barcode":"111","status":"valid","checked_in":"false","full_name":"****"},
+                     {"id":"it_2","barcode":"222","status":"valid","checked_in":"false"}],
              "links":{"next":"/issued_tickets?starting_after=it_2"}})),
-    json(qq({"data":[{"id":"it_3","barcode":"333","status":"void"},
-                     {"id":"it_4","barcode":"444","status":"valid","event_start":"2020-01-01 10:00:00"},
+    json(qq({"data":[{"id":"it_3","barcode":"333","status":"voided","voided_at":"1726115382"},
                      {"id":"it_5","barcode":"555","status":"valid","checked_in":"true"}],
+             "links":{"next":null}})),
+    json(qq({"id":"ev_8","start":{"iso":"2020-01-01T10:00:00-07:00"}})),
+    json(qq({"data":[{"id":"it_4","barcode":"444","status":"valid","checked_in":"false"}],
              "links":{"next":null}})),
 );
 #>>>
@@ -63,10 +66,11 @@ my $http
     = htx::http->new(base => 'https://api.tickettailor.com/v1', auth => ['basic', 'k'], http => $f);
 my $tt   = htx::online::tt->new(http => $http, dbh => $dbh, station => 'A');
 my $gate = htx::admit->new(dbh => $dbh, station => 'A', plugins => {tt => $tt});
-is($tt->sync('ev_9'), 5,    'two pages synced');
-is($tt->name,         'tt', 'plug-in name from class');
-like($f->{log}[1][1], qr/starting_after=it_2/, 'pagination follows the last id');
-like($f->{log}[0][1], qr/event_id=ev_9/,       'query passed through');
+is($tt->sync('ev_9', 'ev_8'), 5,    'two events, two pages synced');
+is($tt->name,                 'tt', 'plug-in name from class');
+like($f->{log}[2][1], qr/starting_after=it_2/, 'pagination follows the last id');
+like($f->{log}[0][1], qr{/events/ev_9},        'event start fetched first');
+like($f->{log}[1][1], qr/event_id=ev_9/,       'query passed through');
 
 is($gate->scan(' 111 ')->{result},                     'ok',        'valid ticket today');
 is($gate->scan('111')->{result},                       'used',      'second scan says used');
@@ -93,6 +97,7 @@ is($dbh->selectrow_array('select count(*) from outbox where done_at is null'), 0
 
 # A re-sync must not undo a local check-in that TT has not heard about yet
 $f = FakeHTTP->new(
+    json(qq({"id":"ev_9","start":{"iso":"${today}T10:00:00-06:00"}})),
     json(
         '{"data":[{"id":"it_2","barcode":"222","status":"valid","checked_in":"false"}],"links":{}}')
 );

@@ -1,0 +1,114 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::RealBin/../lib";
+use Getopt::Long;
+use Pod::Usage;
+use htx::config;
+use htx::secret;
+
+my %opt;
+
+# Read one line from the terminal with echo off
+sub ask_hidden {
+    my ($prompt) = @_;
+    open my $tty, '+<', '/dev/tty'
+        or die "htx-seal: needs a terminal to read the secret\n";
+    print {$tty} $prompt;
+    system 'stty', '-echo', '-F', '/dev/tty';
+    my $v = <$tty>;
+    system 'stty', 'echo', '-F', '/dev/tty';
+    print {$tty} "\n";
+    die "htx-seal: nothing entered\n"
+        if !defined $v;
+    chomp $v;
+    return $v;
+}
+
+#
+# --- Main ---
+#
+#<<<
+GetOptions(
+    \%opt,
+    'label=s',
+    'check',
+    'help|h',
+) or pod2usage(2);
+#>>>
+pod2usage(1) if $opt{help};
+pod2usage(2) if @ARGV != 2;
+my ($sec, $key) = @ARGV;
+
+my $cfg   = htx::config->load;
+my $file  = htx::secret->sealed_file($cfg, $sec, $key);
+my $pass  = htx::secret->passphrase_file($cfg, $sec, $key);
+my $label = $opt{label} // $sec;
+die "htx-seal: passphrase file $pass is not readable\n"
+    if !-r $pass;
+
+if ($opt{check}) {
+    my $v = htx::secret->read_sealed($file, $pass, $label);
+    printf "%s: opens, label '%s', %d characters\n", $file, $label, length $v;
+    exit 0;
+}
+my $v = ask_hidden("$sec.$key ($label): ");
+htx::secret->write_sealed($file, $pass, $label, $v);
+print "sealed $file\n";
+
+__END__
+
+=head1 NAME
+
+htx-seal - seal a plug-in API key or token for HaunTix
+
+=head1 SYNOPSIS
+
+    htx-seal [--label LABEL] [--check] SECTION KEY
+
+    htx-seal tt api_key                          # Ticket Tailor
+    htx-seal --label sandbox square access_token # Square, sandbox token
+    htx-seal --check tt api_key                  # opens? length only
+
+=head1 DESCRIPTION
+
+Asks for the secret with echo off and writes it gpg-sealed (AES-256) to
+the file L<htx::secret> will look for: C<[SECTION] KEY_gpg>, by default
+F<SECTION-KEY.gpg> in the keys directory (C<[secrets] dir>, default
+F</etc/htx/keys>). The label defaults to SECTION; Square's must be
+C<sandbox> or C<production>. The secret goes to gpg over a pipe and is
+never written to disk in plain text, put in argv or printed.
+
+C<--check> opens an existing sealed file and prints only its label and
+length.
+
+=head1 SETUP
+
+Once per station, as root. C<htx> stands for the group the POS runs
+as; the passphrase needs no remembering, but keep a copy in your
+password manager: without it the sealed keys cannot be opened.
+
+    groupadd -f htx; usermod -aG htx STATION-USER
+    install -d -o root -g htx -m 0750 /etc/htx/keys
+    openssl rand -base64 48 > /etc/htx/keys/passphrase
+    chown root:htx /etc/htx/keys/passphrase
+    chmod 0640 /etc/htx/keys/passphrase
+
+Then seal each key the plug-ins use (as root, or as a member of C<htx>
+with write access to the directory):
+
+    htx-seal tt api_key
+    htx-seal --label production square access_token
+    chgrp htx /etc/htx/keys/*.gpg; chmod 0640 /etc/htx/keys/*.gpg
+
+To keep the sealed files away from the passphrase (so a copy of one
+alone is useless), point C<KEY_gpg> at another place, e.g.
+C<api_key_gpg: /home/booth/.config/htx/tt-api_key.gpg>.
+
+Where the keys come from: Ticket Tailor, box office settings, API
+(C<app.tickettailor.com/box-office/api>), roles Order manager and Event
+read-only, "Hide personal data" on. Square, Developer Console, the
+application, Credentials, with the Sandbox/Production toggle at the top.
+
+=cut

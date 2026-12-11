@@ -116,9 +116,9 @@ SKIP: {
         $c->{cfg} = bless {
             cfg => {
                 square => {
-                    sandbox          => $sandbox,
-                    token_gpg        => $file,
-                    token_passphrase => "$dir/pass"
+                    sandbox                 => $sandbox,
+                    access_token_gpg        => $file,
+                    access_token_passphrase => "$dir/pass"
                 }
             },
             files => []

@@ -218,13 +218,25 @@ lines.
    test devices came back as the plug-in expects: approved with a payment
    ID, buyer cancel (`BUYER_CANCELED`), timeout (`TIMED_OUT`), and our own
    cancel of a never-picked-up checkout (`SELLER_CANCELED`). The token can
-   come from the farm's existing gpg-sealed store (`token_gpg`,
-   `token_passphrase`) instead of a plaintext `access_token`. Next: device
-   pairing with a real Terminal.
+   come from the farm's existing gpg-sealed store (`access_token_gpg`)
+   instead of a plaintext `access_token`. Next: device pairing with a real
+   Terminal.
+   *Secrets, Dec 10th, 2026:* `htx::secret` serves every plug-in key: plain
+   in config (developer only) or gpg-sealed, by default
+   `/etc/htx/keys/SECTION-KEY.gpg` opened by `/etc/htx/keys/passphrase`
+   (`[secrets] dir`, `[secrets] passphrase`). `bin/htx-seal` seals a key
+   with echo off and checks one by length only.
 5. **Ticket Tailor:** sync-in, local mirror, scan-and-check-in, capacity feed.
-   *Blocked Dec 10th, 2026:* no TT API key exists yet; the farm tooling
-   reads TT through order mail. Steve creates one in TT's box-office
-   settings before the field names can be checked against the real API.
+   *Live API checked Dec 10th, 2026 (read-only):* key "HaunTix Integration
+   Key" with roles Order manager, Order read-only, Event read-only, personal
+   data hidden. Issued tickets carry no start time, so the sync now reads it
+   from `GET /events/:id` (`start.iso`); `status` is `valid`/`voided`,
+   `checked_in` is the string `true`/`false`; the `event_id` filter and
+   cursor paging work. A real sync of two events (40 tickets) into a scratch
+   database came out right. No check-in has been POSTed yet: do one test
+   check-in, on a ticket Steve picks, before the gate goes live.
+   Open: the farm has an event (occurrence) per day, 75+ a season, so
+   listing them in `event_ids` is clumsy; sync by series or date range next.
    *Core done Dec 10th, 2026, as plug-ins:* `htx::online` (base),
    `htx::online::tt` (paged sync, check-ins), `htx::admit` (verdicts ok,
    used, void, wrong day, unknown; every scan recorded), `htx::outbox`,

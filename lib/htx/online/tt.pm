@@ -5,6 +5,7 @@ use parent 'htx::online';
 use Carp        qw(croak);
 use URI::Escape qw(uri_escape);
 use htx::http;
+use htx::secret;
 use htx::log;
 
 # HTTP client: TT API v1, basic auth with the API key as user and a blank password
@@ -13,13 +14,16 @@ sub make_http {
     #<<<
     return htx::http->from_config($self->{cfg}, $self->{name},
                                   base => $self->setting('base', 'https://api.tickettailor.com/v1'),
-                                  auth => ['basic', $self->{cfg}->need("$self->{name}.api_key")]);
+                                  auth => ['basic', htx::secret->get($self->{cfg}, $self->{name}, 'api_key', 'tt')]);
     #>>>
 }
 
-# Map one TT issued-ticket record to an online_ticket row (field names per TT API v1; verify)
+# Map one TT issued-ticket record to an online_ticket row
+# Field names checked against the live TT API v1 on Dec 10th, 2026; an issued ticket
+# carries no start time, so the event's (local, from start.iso) is passed in
+# Args: issued ticket, event start as 'YYYY-MM-DD HH:MM:SS'
 sub _row {
-    my ($t) = @_;
+    my ($t, $start) = @_;
     #<<<
     return {
         ext_id       => $t->{id},
@@ -28,7 +32,7 @@ sub _row {
         ext_event_id => $t->{event_id},
         ticket_type  => $t->{description} // $t->{ticket_type_id},
         holder       => $t->{full_name},
-        starts_at    => $t->{event_start},
+        starts_at    => $start,
         status       => $t->{status} // 'valid',
         checked_in   => ($t->{checked_in} // q{}) =~ /^(1|true)$/i ? 1 : 0,
     };
@@ -52,6 +56,12 @@ sub sync {
 # Pull one event's issued tickets, following pagination
 sub _sync_event {
     my ($self, $ev) = @_;
+    my $e = $self->http->get('/events/' . uri_escape($ev));
+    croak "TT event $ev: $e->{status} $e->{reason}"
+        if !$e->{ok};
+    my $start = $e->{data}{start}{iso};
+    $start = substr($start, 0, 19) =~ tr/T/ /r
+        if defined $start;
     my $n     = 0;
     my $after = undef;
     while (1) {
@@ -63,7 +73,7 @@ sub _sync_event {
         croak "TT issued_tickets: $r->{status} $r->{reason}"
             if !$r->{ok};
         my $list = $r->{data}{data} || [];
-        $self->put_ticket(_row($_)) for @$list;
+        $self->put_ticket(_row($_, $start)) for @$list;
         $n += @$list;
         last if !@$list || !$r->{data}{links}{next};
         $after = $list->[-1]{id};
@@ -89,10 +99,14 @@ htx::online::tt - Ticket Tailor plug-in
 
 Syncs issued tickets for the events in C<[tt] event_ids> and checks
 tickets in through C<POST /check_ins>. Settings in C<[tt]>: C<api_key>
-(required; keep it in a local, unshared config file), C<event_ids>, and
+(required; a local, unshared config file, or sealed with label C<tt> in
+C<api_key_gpg>, see L<htx::secret>), C<event_ids>, and
 optional C<base>, C<proxy>, C<timeout>, C<retries>.
 
-Field names follow Ticket Tailor's v1 API as understood today; confirm
-them against the live API before the first real sync.
+Field names were checked against the live v1 API on Dec 10th, 2026
+(read-only). C<event_ids> are TT event (occurrence) ids, each with its own
+start time. The API key needs the Order manager role to check tickets in
+and Event read-only to read events; enable TT's "hide personal data", as
+HaunTix needs no holder details.
 
 =cut
