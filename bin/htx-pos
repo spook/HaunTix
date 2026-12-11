@@ -6,10 +6,13 @@ use lib "$FindBin::RealBin/../lib";
 use Getopt::Long;
 use JSON::PP;
 use Pod::Usage;
+use htx::config;
 use htx::log;
 use htx::pos;
+use htx::store;
 
 my %opt = (products => "$FindBin::RealBin/../share/demo/products.json");
+my $store;
 
 # Read the product list from a JSON file
 sub load_products {
@@ -27,6 +30,7 @@ sub load_products {
 GetOptions(
     \%opt,
     'products=s',
+    'clerk=s',
     'fullscreen|f',
     'demo-card',
     'help|h',
@@ -34,10 +38,23 @@ GetOptions(
 #>>>
 pod2usage(1) if $opt{help};
 htx::log->setup(tag => 'pos');
+my $cfg = htx::config->load;
+if ($cfg->get('db.dsn')) {
+    #<<<
+    $store = htx::store->connect(dsn     => $cfg->get('db.dsn'),
+                                 user    => $cfg->get('db.user'),
+                                 pass    => $cfg->get('db.pass'),
+                                 station => $cfg->need('station.id'));
+    #>>>
+}
+my $products = $store ? $store->products : load_products($opt{products});
+htx::log->warn('no [db] dsn configured: demo products, sales not saved')
+    if !$store;
 
 #<<<
 my $pos = htx::pos->new(
-    products   => load_products($opt{products}),
+    products   => $products,
+    on_sale    => $store ? sub {$store->save_sale($_[0], $opt{clerk})} : undef,
     fullscreen => $opt{fullscreen},
     on_card    => $opt{'demo-card'} ? sub {[1, 'demo-' . time, 'ok']} : undef,
 );
@@ -52,7 +69,7 @@ htx-pos - HaunTix v2 point-of-sale screen (development skeleton)
 
 =head1 SYNOPSIS
 
-htx-pos [--products FILE] [--fullscreen] [--demo-card]
+htx-pos [--products FILE] [--clerk NAME] [--fullscreen] [--demo-card]
 
 =head1 OPTIONS
 
@@ -60,7 +77,13 @@ htx-pos [--products FILE] [--fullscreen] [--demo-card]
 
 =item B<--products> FILE
 
-JSON product list (default: share/demo/products.json).
+JSON product list (default: share/demo/products.json). Used only when no
+database is configured; with C<[db] dsn> set (see L<htx::config>), products
+come from the database and every sale is saved there.
+
+=item B<--clerk> NAME
+
+Recorded on each sale.
 
 =item B<--fullscreen>, B<-f>
 

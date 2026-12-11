@@ -164,10 +164,15 @@ lines.
    *Done Dec 10th, 2026:* `cpanfile`, `Makefile.PL`, `htx::config`,
    `htx::http`, `htx::schema`, `htx::id`, `share/sql/v2/001-core.sql`, and
    `t/v2/` (`prove -l t/v2`). The database tests run when `HTX_TEST_DSN` is
-   set; they pass on MariaDB 10.11. Logging is still to do.
+   set; they pass on MariaDB 10.11. `htx::log` added.
 2. **POS skeleton:** GTK3 fullscreen main screen, product grid from DB,
    cart, cash tender, receipt print, drawer kick. Time each step; set a
    latency budget (tap→screen < 50 ms).
+   *Started Dec 10th, 2026:* `htx::cart` (sale rules), `htx::pos` (GTK3
+   screen), `htx::store` (sale, lines and payments in one transaction,
+   about 80 ms per sale on a test box), `bin/htx-pos`. Tested under Xvfb;
+   see `doc/pos-skeleton.png`. Next: shift and drawer open/close, void and
+   reprint, session picker for timed admissions, receipt printing.
 3. **Replication:** two-station + home lab on VMs or spare boxes;
    partition and recovery drills.
 4. **Square Terminal:** sandbox integration, then a real device.
