@@ -29,6 +29,7 @@ Living document. Started Dec 10th, 2026.
 | Card payments | Square Terminal + Terminal API | The only Square card hardware usable from Linux. It does tap, chip and swipe, and can be tested in the sandbox without hardware. |
 | Database | MariaDB per station, async multi-source replication | Galera blocks writes on a node cut off from the cluster, which is unacceptable at a till. |
 | License | MIT | |
+| Platforms | Fresh installs only. POS stations: Ubuntu 24.04 or 26.04 Desktop (x86), or Raspberry Pi OS (Debian, ARM64). Off-site copy: Ubuntu Server. | No v1 data carried over; v2 starts with empty databases. Perl 5.36+ and MariaDB 10.11+ from the distro packages. |
 
 ## 3. Architecture
 
@@ -119,7 +120,7 @@ updates, wherever practical, so replication cannot conflict.
 
 ### 3.5 Network and proxy
 
-- All outbound HTTP goes through one module (`htx::net` or similar) that
+- All outbound HTTP goes through one module (`htx::http`) that
   honours `HTTPS_PROXY` / `NO_PROXY` and a config override, with timeouts and
   retry policy in one place.
 - Station-to-station traffic (MariaDB replication, :3306) stays on the LAN
@@ -158,8 +159,12 @@ lines.
 
 ## 5. Phases
 
-1. **Foundation:** cpanfile, test harness (`prove -l t`), schema v2 +
-   migrations, config format, `htx::net`, logging. CI-free local tests.
+1. **Foundation:** cpanfile, test harness (`prove -l t`), schema v2 (fresh
+   install, then versioned schema changes), config format, `htx::http`, logging. CI-free local tests.
+   *Done Dec 10th, 2026:* `cpanfile`, `Makefile.PL`, `htx::config`,
+   `htx::http`, `htx::schema`, `htx::id`, `share/sql/v2/001-core.sql`, and
+   `t/v2/` (`prove -l t/v2`). The database tests run when `HTX_TEST_DSN` is
+   set; they pass on MariaDB 10.11. Logging is still to do.
 2. **POS skeleton:** GTK3 fullscreen main screen, product grid from DB,
    cart, cash tender, receipt print, drawer kick. Time each step; set a
    latency budget (tap→screen < 50 ms).
