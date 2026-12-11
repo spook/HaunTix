@@ -62,6 +62,7 @@ sub save_sale {
     $dbh->begin_work;
     my $id = eval {
         my $sid = htx::id->next_id($dbh, $st, 'sale');
+        $shift //= $self->current_shift;
         $dbh->do(
             'insert into sale (sale_id, station_id, shift_id, clerk, total_cents, status)
              values (?, ?, ?, ?, ?, ?)', undef, $sid, $st, $shift, $clerk, $cart->total, 'paid'
@@ -91,6 +92,103 @@ sub save_sale {
         croak "save_sale failed: $err";
     }
     return $id;
+}
+
+# Open a cash drawer shift; returns the shift id
+# Args: clerk, starting bank in cents
+sub open_shift {
+    my ($self, $clerk, $cents) = @_;
+    croak "a shift is already open on station $self->{station}"
+        if $self->current_shift;
+    my $id = htx::id->next_id($self->{dbh}, $self->{station}, 'shift') =~ s/^(\w)-/$1S/r;
+    $self->{dbh}->do(
+        'insert into drawer_shift (shift_id, station_id, clerk, open_cents) values (?, ?, ?, ?)',
+        undef, $id, $self->{station}, $clerk, $cents);
+    return $id;
+}
+
+# The open shift on this station, or undef
+sub current_shift {
+    my ($self) = @_;
+    return scalar $self->{dbh}->selectrow_array(
+        'select shift_id from drawer_shift where station_id = ? and closed_at is null
+          order by opened_at desc limit 1', undef, $self->{station}
+    );
+}
+
+# Cash the drawer should hold: opening bank plus net cash payments in the shift
+sub expected_cash {
+    my ($self, $shift) = @_;
+    my ($open)
+        = $self->{dbh}
+        ->selectrow_array('select open_cents from drawer_shift where shift_id = ?', undef, $shift);
+    croak "no shift $shift"
+        if !defined $open;
+    my ($cash) = $self->{dbh}->selectrow_array(
+        "select coalesce(sum(p.amount_cents), 0) from payment p join sale s using (sale_id)
+          where s.shift_id = ? and p.method = 'cash'", undef, $shift
+    );
+    return $open + $cash;
+}
+
+# Close a shift with the counted cash; returns over (+) or short (-) in cents
+sub close_shift {
+    my ($self, $shift, $counted) = @_;
+    my $over = $counted - $self->expected_cash($shift);
+    $self->{dbh}->do(
+        'update drawer_shift set closed_at = current_timestamp(3), count_cents = ?
+          where shift_id = ? and closed_at is null', undef, $counted, $shift
+    );
+    return $over;
+}
+
+# Void a sale by writing a reversing sale; returns the new sale id
+# Args: sale id, clerk, reason
+sub void_sale {
+    my ($self, $sid, $clerk, $why) = @_;
+    my $dbh = $self->{dbh};
+    my $s   = $dbh->selectrow_hashref('select * from sale where sale_id = ?', undef, $sid);
+    croak "no sale $sid"
+        if !$s;
+    croak "sale $sid is itself a void"
+        if $s->{voids_sale_id};
+    croak "sale $sid is already voided"
+        if $dbh->selectrow_array('select 1 from sale where voids_sale_id = ?', undef, $sid);
+    $dbh->begin_work;
+    my $vid = eval {
+        my $v = htx::id->next_id($dbh, $self->{station}, 'sale');
+        $dbh->do(
+            'insert into sale (sale_id, station_id, shift_id, clerk, total_cents, status,
+             voids_sale_id, note) values (?, ?, ?, ?, ?, ?, ?, ?)', undef, $v,
+            $self->{station}, $self->current_shift, $clerk, -$s->{total_cents}, 'voided', $sid,
+            $why
+        );
+        $dbh->do(
+            'insert into sale_line (sale_id, line_no, product_id, session_id, qty, unit_cents,
+             ext_cents) select ?, line_no, product_id, session_id, -qty, unit_cents, -ext_cents
+               from sale_line where sale_id = ?', undef, $v, $sid
+        );
+        my $pays
+            = $dbh->selectall_arrayref(
+            'select method, amount_cents, ext_ref from payment where sale_id = ?',
+            {Slice => {}}, $sid);
+        for my $p (@$pays) {
+            my $pid = htx::id->next_id($dbh, $self->{station}, 'pay') =~ s/^(\w)-/$1P/r;
+            $dbh->do(
+                'insert into payment (payment_id, sale_id, method, amount_cents, ext_ref)
+                 values (?, ?, ?, ?, ?)', undef, $pid, $v, $p->{method}, -$p->{amount_cents},
+                $p->{ext_ref}
+            );
+        }
+        $dbh->commit;
+        $v;
+    };
+    if (!defined $vid) {
+        my $err = $@;
+        eval {$dbh->rollback};
+        croak "void_sale failed: $err";
+    }
+    return $vid;
 }
 
 1;

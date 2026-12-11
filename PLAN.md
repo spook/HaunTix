@@ -173,6 +173,9 @@ lines.
    about 80 ms per sale on a test box), `bin/htx-pos`. Tested under Xvfb;
    see `doc/pos-skeleton.png`. Next: shift and drawer open/close, void and
    reprint, session picker for timed admissions, receipt printing.
+   *Also done:* drawer shifts (open, expected cash, close with over/short),
+   voids as reversing sales, `htx::receipt` (ESC/POS bytes with cut and
+   drawer kick). Not yet wired into the screen; not yet tried on a printer.
 3. **Replication:** two-station + home lab on VMs or spare boxes;
    partition and recovery drills.
 4. **Square Terminal:** sandbox integration, then a real device.

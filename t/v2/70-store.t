@@ -51,4 +51,26 @@ my $c2 = htx::cart->new;
 $c2->add($p->[1]);
 $c2->pay('cash', 1200);
 like($s->save_sale($c2), qr/-0002$/, 'next sale numbered');
+
+# Shifts: open with a bank, sell for cash, count the drawer
+ok(!$s->current_shift, 'no shift yet');
+my $sh = $s->open_shift('kim', 10000);
+like($sh, qr/^AS\d{8}-0001$/, 'shift opened');
+ok(!eval {$s->open_shift('pat', 0); 1}, 'second open refused');
+my $c3 = htx::cart->new;
+$c3->add($p->[0]);
+$c3->pay('cash', 2000);
+my $sid3 = $s->save_sale($c3, 'kim');
+is($s->expected_cash($sh), 11500, 'bank + cash sale, net of change');
+
+# Void: reversing sale, payments negated, drawer expectation follows
+my $vid = $s->void_sale($sid3, 'kim', 'wrong item');
+isnt($vid, $sid3, 'void is a new sale');
+is($dbh->selectrow_array('select total_cents from sale where sale_id = ?', undef, $vid),
+    -1500, 'reversing total');
+is($s->expected_cash($sh), 10000, 'void takes the cash back out');
+ok(!eval {$s->void_sale($sid3); 1}, 'double void refused');
+ok(!eval {$s->void_sale($vid);  1}, 'voiding a void refused');
+is($s->close_shift($sh, 9900), -100, 'counted $1 short');
+ok(!$s->current_shift, 'shift closed');
 done_testing;
