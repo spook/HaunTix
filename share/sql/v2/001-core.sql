@@ -34,7 +34,6 @@ create table event (
     event_id     varchar(32)   not null primary key,
     venue_id     varchar(32)   not null,
     name         varchar(100)  not null,
-    tt_event_id  varchar(64)   comment 'Ticket Tailor event/series id, if any',
     active       tinyint(1)    not null default 1
 );
 
@@ -45,7 +44,6 @@ create table session (
     starts_at    datetime      not null,
     ends_at      datetime,
     capacity     int unsigned  comment 'null = unlimited',
-    tt_occurrence_id varchar(64),
     key (event_id, starts_at)
 );
 
@@ -58,7 +56,6 @@ create table product (
     tax_class    varchar(16)   not null default 'none',
     needs_session tinyint(1)   not null default 0,
     prints       enum('none','ticket','wristband') not null default 'none',
-    tt_ticket_type_id varchar(64),
     sort_order   int           not null default 0,
     color        varchar(16)   comment 'button color on the POS grid',
     active       tinyint(1)    not null default 1
@@ -93,9 +90,10 @@ create table sale_line (
 create table payment (
     payment_id   varchar(20)   not null primary key,
     sale_id      varchar(20)   not null,
-    method       enum('cash','card','check','comp','tt') not null,
+    method       enum('cash','card','check','comp','online') not null,
     amount_cents int           not null comment 'negative for change or refund',
-    ext_ref      varchar(64)   comment 'Square payment id, check number, ...',
+    gateway      varchar(16)   comment 'card gateway plug-in, e.g. square',
+    ext_ref      varchar(64)   comment 'gateway payment id, check number, ...',
     created_at   timestamp(3)  not null default current_timestamp(3),
     key (sale_id)
 );
@@ -120,18 +118,31 @@ create table drawer_shift (
     count_cents  int           comment 'counted at close'
 );
 
--- Local mirror of Ticket Tailor issued tickets, for offline scan checks
-create table tt_issued_ticket (
-    tt_ticket_id varchar(64)   not null primary key,
+-- Links between local rows and an online service's IDs (event, session,
+-- product); one row per link, so any number of services can be attached
+create table online_link (
+    kind         enum('event','session','product') not null,
+    local_id     varchar(32)   not null,
+    source       varchar(16)   not null comment 'plug-in name, e.g. tt',
+    ext_id       varchar(64)   not null,
+    primary key (kind, local_id, source),
+    key (source, ext_id)
+);
+
+-- Local copy of tickets sold by online services, for offline scan checks
+create table online_ticket (
+    source       varchar(16)   not null comment 'plug-in name, e.g. tt',
+    ext_id       varchar(64)   not null comment 'the service''s ticket id',
     barcode      varchar(64)   not null,
-    tt_order_id  varchar(64),
-    tt_event_id  varchar(64),
+    ext_order_id varchar(64),
+    ext_event_id varchar(64),
     ticket_type  varchar(100),
     holder       varchar(100),
     starts_at    datetime,
     status       varchar(16)   not null comment 'valid, void, ...',
     checked_in   tinyint(1)    not null default 0,
     synced_at    timestamp(3)  not null default current_timestamp(3),
+    primary key (source, ext_id),
     key (barcode)
 );
 
@@ -140,17 +151,18 @@ create table scan (
     station_id   char(1)       not null,
     barcode      varchar(64)   not null,
     result       varchar(16)   not null comment 'ok, used, wrong_day, unknown, void',
-    tt_ticket_id varchar(64),
+    source       varchar(16)   comment 'online plug-in, when the code matched one',
+    ext_id       varchar(64),
     ticket_id    varchar(24),
     created_at   timestamp(3)  not null default current_timestamp(3),
     key (barcode)
 );
 
--- Outbound calls waiting for the network (TT check-ins, etc.)
+-- Outbound calls waiting for the network (online check-ins, etc.)
 create table outbox (
     outbox_id    varchar(20)   not null primary key,
     station_id   char(1)       not null,
-    service      varchar(16)   not null,
+    service      varchar(16)   not null comment 'plug-in name',
     method       varchar(8)    not null,
     path         varchar(255)  not null,
     body         text,

@@ -14,6 +14,9 @@ button.card     { background: #6a1b9a; }
 button.clear    { background: #b71c1c; }
 label.total     { font-size: 44px; font-weight: bold; color: #ffeb3b; }
 label.status    { font-size: 18px; color: #90caf9; }
+label.scan      { font-size: 30px; font-weight: bold; padding: 10px; border-radius: 8px; }
+label.scan-ok   { background: #2e7d32; color: #ffffff; }
+label.scan-bad  { background: #b71c1c; color: #ffffff; }
 label.line      { font-size: 20px; font-family: monospace; }
 button.cartline  { min-height: 40px; padding: 2px 8px; background: none; border: none; }
 button.cartline label { color: #eeeeee; }
@@ -37,6 +40,8 @@ sub new {
         products => $a{products},
         on_sale  => $a{on_sale} || sub { },
         on_card  => $a{on_card} || sub {[0, undef, 'card reader not configured']},
+        on_scan  => $a{on_scan} || sub {{result => 'unknown'}},
+        keybuf   => q{},
     }, $class;
 
     my $css = Gtk3::CssProvider->new;
@@ -46,7 +51,8 @@ sub new {
     my $w = $self->{win} = Gtk3::Window->new('toplevel');
     $w->set_title('HTX POS');
     $w->set_default_size(1366, 768);
-    $w->signal_connect(destroy => sub {Gtk3::main_quit()});
+    $w->signal_connect(destroy         => sub {Gtk3::main_quit()});
+    $w->signal_connect(key_press_event => sub {$self->_key($_[1])});
     $w->fullscreen if $a{fullscreen};
 
     my $top = Gtk3::Box->new('horizontal', 12);
@@ -97,6 +103,11 @@ sub _cart_panel {
     $self->{total}->get_style_context->add_class('total');
     $self->{total}->set_xalign(1);
     $v->pack_start($self->{total}, 0, 0, 0);
+
+    $self->{scanbar} = Gtk3::Label->new(q{});
+    $self->{scanbar}->get_style_context->add_class('scan');
+    $self->{scanbar}->set_no_show_all(1);
+    $v->pack_start($self->{scanbar}, 0, 0, 0);
 
     $self->{status} = Gtk3::Label->new(q{});
     $self->{status}->get_style_context->add_class('status');
@@ -156,6 +167,46 @@ sub refresh {
     $self->{lines}->show_all;
     $self->{cash}->show_all;
     return;
+}
+
+# Collect scanner keystrokes; Enter ends a code. Returns true to swallow the key.
+sub _key {
+    my ($self, $ev) = @_;
+    my $name = Gtk3::Gdk::keyval_name($ev->keyval) // q{};
+    if ($name eq 'Return' || $name eq 'KP_Enter') {
+        my $code = $self->{keybuf};
+        $self->{keybuf} = q{};
+        return 0
+            if length($code) < 4;
+        $self->scanned($code);
+        return 1;
+    }
+    my $ch = Gtk3::Gdk::keyval_to_unicode($ev->keyval);
+    $self->{keybuf} .= chr $ch if $ch >= 32 && $ch < 127;
+    return 1;
+}
+
+# Judge a scanned code and show the verdict in a big colored banner
+sub scanned {
+    my ($self, $code) = @_;
+    my $v = $self->{on_scan}->($code);
+    my $t = $v->{ticket} || {};
+    #<<<
+    my %say = (ok        => 'ADMIT',
+               used      => 'ALREADY USED',
+               void      => 'VOID TICKET',
+               wrong_day => 'WRONG DAY',
+               unknown   => 'NOT FOUND');
+    #>>>
+    my $msg = ($say{$v->{result}} // uc $v->{result})
+        . join(q{}, map {$_ ? "   $_" : q{}} $t->{ticket_type}, $t->{holder});
+    my $sc = $self->{scanbar}->get_style_context;
+    $sc->remove_class($_) for qw(scan-ok scan-bad);
+    $sc->add_class($v->{result} eq 'ok' ? 'scan-ok' : 'scan-bad');
+    $self->{scanbar}->set_text($msg);
+    $self->{scanbar}->show;
+    htx::log->info('scan %s: %s', $code, $v->{result});
+    return $v;
 }
 
 # Show a status line

@@ -60,15 +60,16 @@ Extends the v1 schema (`share/sql/hauntix_create.sql`) with:
 - **venue**: name, address, receipt and ticket text, policies. Replaces the
   `[haunt]` config section.
 - **event / session**: what is sold for which day or time slot, with
-  capacity. Generalises v1 `shows`. Maps 1:1 to TT events or event series
-  occurrences where one exists.
+  capacity. Generalises v1 `shows`. Linked to online-service events through
+  `online_link`.
 - **product**: admission tiers, add-ons (Ani-Feed, hayride, s'mores),
-  retail, with price and tax class. Maps to TT ticket types where relevant.
-- **tt_issued_ticket**: local mirror of TT issued tickets (barcode, order,
-  event, status, checked-in state), for offline scan validation.
+  retail, with price and tax class. Linked to online ticket types through
+  `online_link`.
+- **online_ticket**: local copy of tickets from every online service, keyed
+  by (source, ext_id), for offline scan validation.
 - **station / drawer / shift**: per-station cash drawer with open and close
   counts, over/short.
-- **outbox**: queued external calls (TT check-ins, etc.) for when the
+- **outbox**: queued external calls (online check-ins, etc.) for when the
   network returns.
 
 Keys: globally unique, station-prefixed (as v1's `trnId` was), or UUIDs.
@@ -89,7 +90,15 @@ updates, wherever practical, so replication cannot conflict.
   authoritative online limits; booth limits are soft with an on-screen
   warning (v1's `pos.warn_amount` pattern).
 
-### 3.3 Ticket Tailor integration
+### 3.3 Online ticketing plug-ins (Ticket Tailor first)
+
+Each online service is a plug-in, `htx::online::NAME`, listed in
+`[online] sources`. A plug-in implements `sync` (fetch tickets into
+`online_ticket` via `put_ticket`) and `checkin_call` (the request that marks
+a ticket used). Scanning (`htx::admit`) and delivery (`htx::outbox`,
+`bin/htx-online-sync`) are the same for every service. Ticket Tailor
+(`htx::online::tt`) is the first plug-in.
+
 
 - **Sync in (poll):** events, occurrences, ticket types, orders and issued
   tickets, kept in local tables. The API allows 5,000 requests per 30 minutes,
@@ -194,12 +203,13 @@ lines.
    to home, and replication users with passwords instead of root.
 4. **Square Terminal:** sandbox integration, then a real device.
 5. **Ticket Tailor:** sync-in, local mirror, scan-and-check-in, capacity feed.
-   *Core done Dec 10th, 2026:* `htx::tt` (paged sync of issued tickets into
-   the local mirror; scan verdicts ok, used, void, wrong day, unknown; every
-   scan recorded) and `htx::outbox` (check-ins queued and sent in order when
-   the network is up). Tested against canned API responses; field names
-   still to confirm against the live API. Next: scanner input on the POS
-   screen, and the capacity feed.
+   *Core done Dec 10th, 2026, as plug-ins:* `htx::online` (base),
+   `htx::online::tt` (paged sync, check-ins), `htx::admit` (verdicts ok,
+   used, void, wrong day, unknown; every scan recorded), `htx::outbox`,
+   `bin/htx-online-sync` (systemd-timer job), and scanner input on the POS
+   screen with a green or red banner. Tested against canned API responses;
+   TT field names still to confirm against the live API. Next: the
+   capacity feed.
 6. **Printing:** ticket and wristband formats.
 7. **Ops:** shifts, drawer counts, voids, reprints, end-of-day reports,
    accounting export for the farm ledger.

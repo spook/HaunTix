@@ -7,7 +7,8 @@ use htx::http;
 use htx::outbox;
 use htx::schema;
 use htx::store;
-use htx::tt;
+use htx::admit;
+use htx::online::tt;
 
 plan skip_all => 'set HTX_TEST_DSN (and HTX_TEST_USER/PASS) for database tests'
     if !$ENV{HTX_TEST_DSN};
@@ -60,17 +61,19 @@ my $f = FakeHTTP->new(
 #>>>
 my $http
     = htx::http->new(base => 'https://api.tickettailor.com/v1', auth => ['basic', 'k'], http => $f);
-my $tt = htx::tt->new(http => $http, dbh => $dbh, station => 'A');
-is($tt->sync_issued(event_id => 'ev_9'), 5, 'two pages synced');
+my $tt   = htx::online::tt->new(http => $http, dbh => $dbh, station => 'A');
+my $gate = htx::admit->new(dbh => $dbh, station => 'A', plugins => {tt => $tt});
+is($tt->sync('ev_9'), 5,    'two pages synced');
+is($tt->name,         'tt', 'plug-in name from class');
 like($f->{log}[1][1], qr/starting_after=it_2/, 'pagination follows the last id');
 like($f->{log}[0][1], qr/event_id=ev_9/,       'query passed through');
 
-is($tt->scan(' 111 ')->{result},                       'ok',        'valid ticket today');
-is($tt->scan('111')->{result},                         'used',      'second scan says used');
-is($tt->scan('333')->{result},                         'void',      'void ticket');
-is($tt->scan('444')->{result},                         'wrong_day', 'other day');
-is($tt->scan('555')->{result},                         'used',      'already checked in at TT');
-is($tt->scan('999')->{result},                         'unknown',   'not in the mirror');
+is($gate->scan(' 111 ')->{result},                     'ok',        'valid ticket today');
+is($gate->scan('111')->{result},                       'used',      'second scan says used');
+is($gate->scan('333')->{result},                       'void',      'void ticket');
+is($gate->scan('444')->{result},                       'wrong_day', 'other day');
+is($gate->scan('555')->{result},                       'used',      'already checked in at TT');
+is($gate->scan('999')->{result},                       'unknown',   'not in the mirror');
 is($dbh->selectrow_array('select count(*) from scan'), 6,           'every scan recorded');
 is($dbh->selectrow_array('select count(*) from outbox where done_at is null'),
     1, 'one check-in queued');
@@ -93,7 +96,34 @@ $f = FakeHTTP->new(
     json(
         '{"data":[{"id":"it_2","barcode":"222","status":"valid","checked_in":"false"}],"links":{}}')
 );
-$tt->scan('222');
-htx::tt->new(http => htx::http->new(http => $f), dbh => $dbh, station => 'A')->sync_issued;
-is($tt->scan('222')->{result}, 'used', 'local check-in survives re-sync');
+$gate->scan('222');
+htx::online::tt->new(http => htx::http->new(http => $f), dbh => $dbh, station => 'A')->sync('ev_9');
+is($gate->scan('222')->{result}, 'used', 'local check-in survives re-sync');
+
+# Plug-in loading
+{
+
+    package htx::online::fake;
+    use parent -norequire, 'htx::online';
+
+    # Nothing to fetch
+    sub sync {0}
+
+    # Fixed check-in call
+    sub checkin_call {['PUT', "/used/$_[1]{ext_id}", undef]}
+    $INC{'htx/online/fake.pm'} = __FILE__;
+}
+my $fake = htx::online->load('fake', undef, $dbh, 'A');
+isa_ok($fake, 'htx::online::fake');
+ok(!eval {htx::online->load('../evil', undef, $dbh, 'A'); 1}, 'bad plug-in name refused');
+$fake->put_ticket({ext_id => 'f1', barcode => 'F-777', starts_at => undef});
+my $g2 = htx::admit->new(dbh => $dbh, station => 'A', plugins => {fake => $fake});
+is($g2->scan('F-777')->{result}, 'ok', 'second source scans the same way');
+is_deeply(
+    $dbh->selectrow_arrayref(
+        "select method, path from outbox where service = 'fake' and done_at is null"),
+    ['PUT', '/used/f1'],
+    'check-in queued under the plug-in name'
+);
+ok(!eval {htx::online->new(dbh => $dbh, station => 'A')->sync; 1}, 'base sync must be overridden');
 done_testing;

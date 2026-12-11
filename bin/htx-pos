@@ -12,6 +12,8 @@ use htx::pos;
 use htx::printer;
 use htx::receipt;
 use htx::store;
+use htx::admit;
+use htx::online;
 
 my %opt = (products => "$FindBin::RealBin/../share/demo/products.json");
 my $store;
@@ -83,10 +85,21 @@ htx::log->warn('no [db] dsn configured: demo products, sales not saved')
     if !$store;
 
 #<<<
+my $gate = $store
+         ? htx::admit->new(dbh     => $store->dbh,
+                           station => $cfg->need('station.id'),
+                           plugins => htx::online->load_all($cfg, $store->dbh,
+                                                            $cfg->need('station.id')))
+        : undef
+         ;
+#>>>
+
+#<<<
 my $pos = htx::pos->new(
     products   => $products,
     on_sale    => sub {finish_sale($store, $prn, $cfg, $_[0])},
     fullscreen => $opt{fullscreen},
+    on_scan    => $gate ? sub {$gate->scan($_[0])} : undef,
     on_card    => $opt{'demo-card'} ? sub {[1, 'demo-' . time, 'ok']} : undef,
 );
 #>>>

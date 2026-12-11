@@ -4,10 +4,6 @@ A fast, touch-screen point-of-sale and ticketing system for event venues:
 haunted attractions, farm festivals, pumpkin patches, corn mazes, and
 anything else that sells timed or daily admission at a booth.
 
-HaunTix ran the ticket booths at the Haunted Mines for most of a decade
-(2009–2014). Version 2 is a rewrite aimed at general events, starting with
-Fall Mountain Farm's fall season.
-
 > **Status:** v2 is in planning. Nothing in `main` runs yet as a v2 system.
 > The working v1 (Perl/Tk) is preserved at tag [`v1.0`](../../tree/v1.0).
 > See [PLAN.md](PLAN.md) for the roadmap.
@@ -26,9 +22,9 @@ Fall Mountain Farm's fall season.
 | Area | Approach |
 |---|---|
 | Booth sales | Fullscreen GTK3 touch UI (Perl, `libgtk3-perl`) |
-| Online sales | [Ticket Tailor](https://www.tickettailor.com) — HaunTix syncs events, ticket types, orders and issued tickets; no built-in web store |
-| Ticket scanning | USB 2D scanner at the POS reads Ticket Tailor QR/barcodes from phones or paper and checks them in |
-| Cards | Square Terminal, driven over the Square Terminal API |
+| Online sales | Plug-ins for online ticketing services, starting with [Ticket Tailor](https://www.tickettailor.com): issued tickets sync into a local copy, and check-ins go back. No built-in web store. |
+| Ticket scanning | USB 2D scanner at the POS reads online tickets (phone or paper) and checks them in |
+| Cards | Payment-gateway plug-ins, starting with a Square Terminal driven over the Square Terminal API |
 | Cash | One cash drawer per station, kicked by the receipt printer |
 | Printing | Thermal tickets, receipts, wristbands |
 | Data | MariaDB on every station, async multi-source replication between stations, plus an off-site replica |

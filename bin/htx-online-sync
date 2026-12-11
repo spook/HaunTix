@@ -1,0 +1,83 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::RealBin/../lib";
+use Getopt::Long;
+use Pod::Usage;
+use htx::config;
+use htx::log;
+use htx::online;
+use htx::outbox;
+use htx::store;
+
+my %opt;
+
+#
+# --- Main ---
+#
+#<<<
+GetOptions(
+    \%opt,
+    'no-sync',
+    'no-flush',
+    'only=s',
+    'verbose|v',
+    'help|h',
+) or pod2usage(2);
+#>>>
+pod2usage(1) if $opt{help};
+htx::log->setup(tag => 'online-sync', level => $opt{verbose} ? 'debug' : 'info');
+
+my $cfg = htx::config->load;
+my $st  = $cfg->need('station.id');
+#<<<
+my $store = htx::store->connect(dsn     => $cfg->need('db.dsn'),
+                                user    => $cfg->get('db.user'),
+                                pass    => $cfg->get('db.pass'),
+                                station => $st);
+#>>>
+my $plugins = htx::online->load_all($cfg, $store->dbh, $st);
+delete @$plugins{grep {$_ ne $opt{only}} keys %$plugins} if $opt{only};
+die "no online plug-ins configured ([online] sources)\n"
+    if !%$plugins;
+my $rc = 0;
+
+for my $name (sort keys %$plugins) {
+    my $p = $plugins->{$name};
+    if (!$opt{'no-flush'}) {
+        #<<<
+        my ($sent, $fail) = htx::outbox->flush(dbh     => $store->dbh,
+                                               station => $st,
+                                               clients => {$name => $p->http});
+        #>>>
+        htx::log->info('%s outbox: %d sent, %d failed', $name, $sent, $fail);
+        $rc = 1 if $fail;
+    }
+    next if $opt{'no-sync'};
+    eval {$p->sync; 1} or do {htx::log->error('%s sync: %s', $name, $@); $rc = 1};
+}
+exit $rc;
+
+__END__
+
+=head1 NAME
+
+htx-online-sync - send queued check-ins, then refresh the local copy of online tickets
+
+=head1 SYNOPSIS
+
+htx-online-sync [--only NAME] [--no-flush] [--no-sync] [--verbose]
+
+=head1 DESCRIPTION
+
+For each online plug-in in C<[online] sources> (see L<htx::online>):
+first send that service's queued check-ins, so it hears about used
+tickets before the copy is refreshed; then sync its tickets into the
+local copy.
+
+Meant to run every minute or so from a systemd timer, apart from the POS
+screen, so a slow or missing network never stalls a sale. Exits 1 if
+anything failed, so the timer's journal shows it.
+
+=cut
