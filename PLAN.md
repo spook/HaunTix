@@ -128,11 +128,16 @@ updates, wherever practical, so replication cannot conflict.
 
 ### 3.6 Printing and peripherals
 
-- Receipt printer: ESC/POS thermal (Epson TM-T88/T20 class) on USB or
-  Ethernet. The v1 driver `lib/htx/drv_epson_tm88.pm` is the starting point.
+- Receipt printer: ESC/POS thermal. First candidate is the v1 Epson M129C
+  (TM-T88 family). HaunTix formats the receipt itself (`htx::receipt`) and
+  sends raw bytes through a **raw CUPS queue** (`lpr:receipt-1`), as v1 did.
+  Driver-based queues were slow in v1, so none are used. Direct device and
+  TCP 9100 targets also work. Watch: CUPS marks raw queues deprecated; if a
+  future release drops them, write to the device directly.
 - Cash drawer: RJ12 to the receipt printer, kicked by an ESC/POS pulse.
-- Ticket printer: thermal ticket stock (Boca Lemur-class, FGL language; or
-  Datamax DPL as in v1's `drv_dpl.pm`). To decide (§6).
+- Ticket printer: Datamax S-Class (and similar) in DPL, on a raw queue
+  (`lpr:tix-1`), as in v1 (`lib/htx/drv_dpl.pm`, still to port). Boca
+  (FGL) is the alternative if new hardware is bought.
 - Wristbands: pre-printed stock, or a thermal wristband printer. To decide (§6).
 - Scanner: USB 2D imager that reads phone screens (Zebra DS2208 /
   Honeywell 1470g class), in keyboard-wedge mode.
@@ -188,6 +193,12 @@ lines.
    to home, and replication users with passwords instead of root.
 4. **Square Terminal:** sandbox integration, then a real device.
 5. **Ticket Tailor:** sync-in, local mirror, scan-and-check-in, capacity feed.
+   *Core done Dec 10th, 2026:* `htx::tt` (paged sync of issued tickets into
+   the local mirror; scan verdicts ok, used, void, wrong day, unknown; every
+   scan recorded) and `htx::outbox` (check-ins queued and sent in order when
+   the network is up). Tested against canned API responses; field names
+   still to confirm against the live API. Next: scanner input on the POS
+   screen, and the capacity feed.
 6. **Printing:** ticket and wristband formats.
 7. **Ops:** shifts, drawer counts, voids, reprints, end-of-day reports,
    accounting export for the farm ledger.
@@ -198,7 +209,6 @@ lines.
 
 ## 6. Open questions
 
-- Ticket printer model and stock: what prints at the farm booth today?
 - Wristbands: pre-printed, or printed per sale?
 - Station hardware: N100 mini-PC (recommended) vs. Raspberry Pi 5 with SSD.
 - Touchscreen model: 15–15.6", HDMI + USB-HID touch; readable in sunlight.
