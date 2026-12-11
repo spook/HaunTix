@@ -1,0 +1,183 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::RealBin/../lib";
+use DBI;
+use File::Temp qw(tempdir);
+use File::Path qw(remove_tree);
+use Getopt::Long;
+use Pod::Usage;
+use POSIX       qw(strftime);
+use Time::HiRes qw(sleep);
+use htx::schema;
+
+my %opt;
+my $dir;
+my $pid;
+
+# Start a private mariadbd on a socket in $dir; returns its pid
+sub start_db {
+    system(   "mariadb-install-db --no-defaults --datadir=$dir/data "
+            . "--auth-root-authentication-method=normal </dev/null >$dir/install.log 2>&1") == 0
+        or die "htx-try: mariadb-install-db failed, see $dir/install.log\n";
+    my $p = fork // die "htx-try: fork: $!\n";
+    if (!$p) {
+        open STDIN,  '<',  '/dev/null';
+        open STDOUT, '>',  "$dir/mariadbd.log";
+        open STDERR, '>&', \*STDOUT;
+        exec 'mariadbd', '--no-defaults', "--datadir=$dir/data", "--socket=$dir/sock",
+            '--skip-networking', "--pid-file=$dir/pid";
+        exit 127;
+    }
+    for (1 .. 60) {
+        return $p
+            if -S "$dir/sock";
+        sleep 0.25;
+    }
+    die "htx-try: mariadbd did not start, see $dir/mariadbd.log\n";
+}
+
+# Stop the database and remove the scratch directory (unless --keep)
+sub cleanup {
+    if ($pid) {
+        kill 'TERM', $pid;
+        waitpid $pid, 0;
+        $pid = undef;
+    }
+    return
+        if !$dir;
+    if ($opt{keep}) {
+        print "htx-try: kept $dir\n";
+        $dir = undef;
+        return;
+    }
+    remove_tree($dir);
+    $dir = undef;
+}
+
+# Load a fictitious venue, event, timed sessions, products and online tickets
+sub seed {
+    my ($dbh) = @_;
+    my $today = strftime('%Y-%m-%d', localtime);
+    my $other = strftime('%Y-%m-%d', localtime(time + 7 * 86400));
+    #<<<
+    $dbh->do(q{insert into venue (venue_id, name, addr1, addr2, phone, website, receipt_foot)
+               values ('V1', 'Hollow Oak Farm', '100 Example Road', 'Nowhere, CO 80000',
+                       '555-0100', 'hollowoak.example', 'Thanks for visiting! (test data)')});
+    $dbh->do(q{insert into station (station_id, name, venue_id) values ('A', 'Test booth', 'V1')});
+    $dbh->do(q{insert into event (event_id, venue_id, name)
+               values ('E1', 'V1', 'Lantern Maze Nights (test)')});
+    #>>>
+    my $s
+        = $dbh->prepare(
+        'insert into session (session_id, event_id, starts_at, ends_at, capacity) values (?,?,?,?,?)'
+        );
+    for my $h (18 .. 21) {
+        $s->execute("S$h", 'E1', "$today $h:00:00", "$today $h:59:59", 40);
+    }
+    #<<<
+    my @products = (
+        # id   code   name                     kind         cents  sess print     color
+        ['P1', 'ADT', 'Adult admission',      'admission', 1500, 1, 'ticket', 'orange'],
+        ['P2', 'CHD', 'Child admission (3-12)','admission', 1000, 1, 'ticket', 'orange'],
+        ['P3', 'U3',  'Under 3',              'admission',    0, 1, 'ticket', 'orange'],
+        ['P4', 'HAY', 'Hayride',              'addon',       500, 0, 'ticket', 'green'],
+        ['P5', 'LAN', 'Lantern rental',       'addon',       400, 0, 'none',   'green'],
+        ['P6', 'CID', 'Hot cider',            'retail',      300, 0, 'none',   'brown'],
+        ['P7', 'PMK', 'Small pumpkin',        'retail',      600, 0, 'none',   'brown'],
+        ['P8', 'MIL', 'Military discount',    'discount',   -200, 0, 'none',   'blue'],
+    );
+    #>>>
+    my $p = $dbh->prepare(
+        'insert into product (product_id, code, name, kind, price_cents, needs_session, prints,
+                              color, sort_order) values (?,?,?,?,?,?,?,?,?)'
+    );
+    my $n = 0;
+    $p->execute(@$_, ++$n * 10) for @products;
+    #<<<
+    my @online = (
+        # ext_id   barcode    starts            status   checked_in
+        ['it_t1', 'TEST001', "$today 18:00:00", 'valid',  0],
+        ['it_t2', 'TEST002', "$today 18:00:00", 'valid',  0],
+        ['it_t3', 'TEST003', "$today 19:00:00", 'valid',  1],
+        ['it_t4', 'TEST004', "$today 19:00:00", 'voided', 0],
+        ['it_t5', 'TEST005', "$other 18:00:00", 'valid',  0],
+    );
+    #>>>
+    my $o = $dbh->prepare(
+        q{insert into online_ticket (source, ext_id, barcode, ext_order_id, ext_event_id,
+                                     ticket_type, holder, starts_at, status, checked_in)
+          values ('tt', ?, ?, 'or_test1', 'ev_test', 'Adult admission', 'Test Guest', ?, ?, ?)}
+    );
+    $o->execute(@$_) for @online;
+    return;
+}
+
+#
+# --- Main ---
+#
+#<<<
+GetOptions(
+    \%opt,
+    'keep',
+    'help|h',
+) or pod2usage(2);
+#>>>
+pod2usage(1) if $opt{help};
+
+$dir = tempdir('htx-try.XXXXXX', TMPDIR => 1);
+$SIG{INT} = $SIG{TERM} = sub {cleanup(); exit 1};
+END {cleanup()}
+
+print "htx-try: setting up a test database (about half a minute)...\n";
+$pid = start_db();
+my $dsn = "DBI:mysql:database=htxtry;mysql_socket=$dir/sock";
+#<<<
+DBI->connect("DBI:mysql:mysql_socket=$dir/sock", 'root', q{}, {RaiseError => 1})
+   ->do('create database htxtry');
+#>>>
+my $dbh = DBI->connect($dsn, 'root', q{}, {RaiseError => 1, PrintError => 0});
+htx::schema->migrate($dbh, "$FindBin::RealBin/../share/sql/v2");
+seed($dbh);
+$dbh->disconnect;
+
+open my $fh, '>', "$dir/hauntix.conf" or die "htx-try: $!\n";
+print {$fh} "[station]\nid: A\n\n[db]\ndsn: $dsn\nuser: root\n";
+close $fh;
+
+print "htx-try: test database in $dir; scan TEST001..TEST005 at the gate\n";
+local $ENV{HTX_CONFIG} = "$dir/hauntix.conf";
+system "$FindBin::RealBin/../bin/htx-pos", '--demo-card', @ARGV;
+
+__END__
+
+=head1 NAME
+
+htx-try - launch the POS on a throwaway database with a test event
+
+=head1 SYNOPSIS
+
+    tools/htx-try [--keep] [-- htx-pos options]
+
+    tools/htx-try                   # windowed
+    tools/htx-try -- --fullscreen   # as in the booth
+
+=head1 DESCRIPTION
+
+Starts a private MariaDB server in a temporary directory (a socket, no
+network), loads the v2 schema and a fictitious event, and runs
+F<bin/htx-pos> against it with the demo card reader. When the POS exits,
+the server stops and the directory is removed; C<--keep> leaves it for
+a look afterwards.
+
+Test data: Hollow Oak Farm, "Lantern Maze Nights", four hourly sessions
+tonight (6 to 9 PM, 40 each); admissions, add-ons, retail and a
+discount; and five online tickets to scan or type at the gate:
+TEST001 and TEST002 valid tonight, TEST003 already used, TEST004 void,
+TEST005 for next week.
+
+Nothing touches a real database, Square or Ticket Tailor. Needs
+C<mariadb-server> installed (the server need not be running).
+
+=cut
