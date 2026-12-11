@@ -76,12 +76,12 @@ sub save_sale {
             $sth->execute($sid, ++$ln, @$l{qw(product_id session_id qty unit_cents ext_cents)});
         }
         my $pth = $dbh->prepare(
-            'insert into payment (payment_id, sale_id, method, amount_cents, ext_ref)
-             values (?, ?, ?, ?, ?)'
+            'insert into payment (payment_id, sale_id, method, amount_cents, card_via, ext_ref)
+             values (?, ?, ?, ?, ?, ?)'
         );
         for my $p ($cart->payments) {
             my $pid = htx::id->next_id($dbh, $st, 'pay') =~ s/^(\w)-/$1P/r;
-            $pth->execute($pid, $sid, @$p{qw(method amount_cents ext_ref)});
+            $pth->execute($pid, $sid, @$p{qw(method amount_cents card_via ext_ref)});
         }
         $dbh->commit;
         $sid;
@@ -170,14 +170,14 @@ sub void_sale {
         );
         my $pays
             = $dbh->selectall_arrayref(
-            'select method, amount_cents, ext_ref from payment where sale_id = ?',
+            'select method, amount_cents, card_via, ext_ref from payment where sale_id = ?',
             {Slice => {}}, $sid);
         for my $p (@$pays) {
             my $pid = htx::id->next_id($dbh, $self->{station}, 'pay') =~ s/^(\w)-/$1P/r;
             $dbh->do(
-                'insert into payment (payment_id, sale_id, method, amount_cents, ext_ref)
-                 values (?, ?, ?, ?, ?)', undef, $pid, $v, $p->{method}, -$p->{amount_cents},
-                $p->{ext_ref}
+                'insert into payment (payment_id, sale_id, method, amount_cents, card_via,
+                 ext_ref) values (?, ?, ?, ?, ?, ?)', undef, $pid, $v, $p->{method},
+                -$p->{amount_cents}, $p->{card_via}, $p->{ext_ref}
             );
         }
         $dbh->commit;

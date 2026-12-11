@@ -8,16 +8,20 @@ BEGIN {
         if !$ENV{DISPLAY};
 }
 use htx::pos;
+use htx::card;
+use Time::HiRes qw(sleep);
 use JSON::PP;
 
 open my $fh, '<', 'share/demo/products.json' or die $!;
 my $products = JSON::PP->new->decode(do {local $/; <$fh>});
 my @sold;
+my @paid;
 #<<<
 my $pos = htx::pos->new(
     products => $products,
-    on_sale  => sub {push @sold, $_[0]->total; 'A-20261010-0001'},
-    on_card  => sub {[1, 'test-ref', 'ok']},
+    on_sale  => sub {push @sold, $_[0]->total; push @paid, $_[0]->payments; 'A-20261010-0001'},
+    card     => htx::card->load('demo', undef),
+    poll_ms  => 50,
     on_scan  => sub {+{result => $_[0] eq '1111' ? 'ok' : 'used', ticket => {holder => 'Pat'}}},
 );
 #>>>
@@ -41,6 +45,18 @@ sub button {
 # Let GTK process pending events
 sub pump {Gtk3::main_iteration_do(0) while Gtk3::events_pending()}
 
+# Pump events until a condition holds (max 5 s)
+sub wait_for {
+    my ($cond) = @_;
+    for (1 .. 100) {
+        pump();
+        return 1
+            if $cond->();
+        sleep 0.05;
+    }
+    return 0;
+}
+
 pump();
 button($pos->{win}, "Admission\nAdult")->clicked for 1 .. 2;
 button($pos->{win}, "Add-on\nOne")->clicked;
@@ -57,7 +73,22 @@ is($pos->{total}->get_text, '$0.00', 'cart reset');
 button($pos->{win}, "Retail\nItem")->clicked;
 button($pos->{win}, 'Card')->clicked;
 pump();
-is_deeply(\@sold, [3300, 1000], 'card sale stored');
+ok(button($pos->{win}, 'Cancel card'), 'Card button becomes Cancel while charging');
+button($pos->{win}, 'Clear')->clicked;
+like($pos->{status}->get_text, qr/Cancel the card/, 'Clear refused during a charge');
+wait_for(sub {@sold == 2});
+is_deeply(\@sold, [3300, 1000], 'card approved and sale stored, screen never blocked');
+is((grep {$_->{method} eq 'card'} @paid)[0]{card_via}, 'demo', 'payment records the card plug-in');
+ok(button($pos->{win}, 'Card'), 'button restored');
+
+# Cancel a charge in progress
+button($pos->{win}, "Retail\nItem")->clicked;
+button($pos->{win}, 'Card')->clicked;
+button($pos->{win}, 'Cancel card')->clicked;
+wait_for(sub {$pos->{status}->get_text =~ /canceled/});
+like($pos->{status}->get_text, qr/^Card canceled/, 'cancel reported');
+is(scalar @sold, 2, 'nothing sold');
+button($pos->{win}, 'Clear')->clicked;
 
 # Scanner: keystrokes then Enter, as a keyboard-wedge scanner sends them
 package FakeKey {

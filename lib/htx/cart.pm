@@ -75,15 +75,18 @@ sub paid {
 sub due {$_[0]->total - $_[0]->paid}
 
 # Record a tender; cash over the amount due is split into tender and change
-# Args: method (cash, card, ...), amount in cents, external reference
+# Args: method (cash, card, ...), amount in cents, external reference, card plug-in name
 sub pay {
-    my ($self, $method, $cents, $ref) = @_;
+    my ($self, $method, $cents, $ref, $via) = @_;
     croak "payment must be positive"
         if $cents <= 0;
     my $change = $cents > $self->due ? $cents - $self->due : 0;
     croak "only cash can be overpaid"
         if $change && $method ne 'cash';
-    push @{$self->{pays}}, {method => $method, amount_cents => $cents, ext_ref => $ref};
+    #<<<
+    push @{$self->{pays}}, {method => $method, amount_cents => $cents, ext_ref => $ref,
+                            card_via => $via};
+    #>>>
     push @{$self->{pays}}, {method => 'cash', amount_cents => -$change}
         if $change;
     return $change;

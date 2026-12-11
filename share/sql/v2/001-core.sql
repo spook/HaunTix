@@ -92,8 +92,8 @@ create table payment (
     sale_id      varchar(20)   not null,
     method       enum('cash','card','check','comp','online') not null,
     amount_cents int           not null comment 'negative for change or refund',
-    gateway      varchar(16)   comment 'card gateway plug-in, e.g. square',
-    ext_ref      varchar(64)   comment 'gateway payment id, check number, ...',
+    card_via     varchar(16)   comment 'card plug-in, e.g. square',
+    ext_ref      varchar(64)   comment 'card payment id, check number, ...',
     created_at   timestamp(3)  not null default current_timestamp(3),
     key (sale_id)
 );

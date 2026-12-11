@@ -116,7 +116,16 @@ a ticket used). Scanning (`htx::admit`) and delivery (`htx::outbox`,
   If yes, booth sales can optionally be mirrored into TT. If no, TT stays
   web-only and HaunTix shares only counts.
 
-### 3.4 Square
+### 3.4 Card-payment plug-ins (Square first)
+
+Each card processor is a plug-in, `htx::card::NAME`, chosen by `[card] via`.
+A plug-in implements `start` (send the amount to the reader, returning at
+once), `poll` (pending, approved, declined, canceled or error) and `cancel`.
+The POS screen polls every half second, so it never freezes while the
+customer pays, and the Card button turns into Cancel. Each payment records
+the plug-in in `payment.card_via`. `htx::card::demo` is a pretend reader for
+training; `htx::card::square` is the Square Terminal.
+
 
 - The Square Terminal pairs with the station via the Devices API, and each
   station has its own Terminal.
@@ -201,7 +210,12 @@ lines.
    through a split, convergence after it heals, totals equal everywhere, and
    catch-up after a station restart. Still to do on real hardware: WireGuard
    to home, and replication users with passwords instead of root.
-4. **Square Terminal:** sandbox integration, then a real device.
+4. **Card payments:** sandbox integration, then a real device.
+   *Plug-ins done Dec 10th, 2026:* `htx::card` (base), `htx::card::demo`,
+   `htx::card::square` (Terminal checkout, status polling, cancel), and the
+   non-blocking card flow on the POS screen. Tested against canned Square
+   responses; next is the Square sandbox (needs a developer account and
+   token), then device pairing.
 5. **Ticket Tailor:** sync-in, local mirror, scan-and-check-in, capacity feed.
    *Core done Dec 10th, 2026, as plug-ins:* `htx::online` (base),
    `htx::online::tt` (paged sync, check-ins), `htx::admit` (verdicts ok,

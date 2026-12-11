@@ -32,14 +32,15 @@ sub money {
 
 # Build the main window
 # Args: products (array of hashes), on_sale (callback given the settled cart),
-#       on_card (callback given the amount due; returns [ok, ref, message]), fullscreen
+#       card (htx::card plug-in, or undef), poll_ms (card status interval), fullscreen
 sub new {
     my ($class, %a) = @_;
     my $self = bless {
         cart     => htx::cart->new,
         products => $a{products},
         on_sale  => $a{on_sale} || sub { },
-        on_card  => $a{on_card} || sub {[0, undef, 'card reader not configured']},
+        card     => $a{card},
+        poll_ms  => $a{poll_ms} || 500,
         on_scan  => $a{on_scan} || sub {{result => 'unknown'}},
         keybuf   => q{},
     }, $class;
@@ -121,11 +122,12 @@ sub _cart_panel {
     my $row = Gtk3::Box->new('horizontal', 8);
     $row->set_homogeneous(1);
     my $card = Gtk3::Button->new_with_label('Card');
+    $self->{cardbtn} = $card;
     $card->get_style_context->add_class($_) for qw(tender card);
     $card->signal_connect(clicked => sub {$self->_card});
     my $clr = Gtk3::Button->new_with_label('Clear');
     $clr->get_style_context->add_class($_) for qw(tender clear);
-    $clr->signal_connect(clicked => sub {$self->{cart}->clear; $self->_say(q{}); $self->refresh});
+    $clr->signal_connect(clicked => sub {$self->_clear});
     $row->pack_start($_, 1, 1, 0) for $card, $clr;
     $v->pack_start($row, 0, 0, 0);
     return $v;
@@ -220,20 +222,77 @@ sub _cash {
     return;
 }
 
-# Run a card payment through the configured callback
+# Clear the cart, unless a card charge is still in progress
+sub _clear {
+    my ($self) = @_;
+    if ($self->{charge}) {
+        $self->_say('Cancel the card payment first');
+        return;
+    }
+    $self->{cart}->clear;
+    $self->_say(q{});
+    $self->refresh;
+    return;
+}
+
+# Card button: start a charge on the reader, or cancel the one in progress
 sub _card {
     my ($self) = @_;
+    return $self->_card_cancel
+        if $self->{charge};
     my $due = $self->{cart}->due;
     return
         if $due <= 0;
-    $self->_say('Card: waiting for terminal...');
-    my ($ok, $ref, $msg) = @{$self->{on_card}->($due)};
-    if (!$ok) {
-        $self->_say("Card failed: $msg");
+    my $card = $self->{card};
+    if (!$card) {
+        $self->_say('Card reader not configured');
         return;
     }
-    $self->{cart}->pay('card', $due, $ref);
-    $self->_finish('Card approved');
+    my $h = eval {$card->start($due, 'htx-' . time)};
+    if (!$h) {
+        $self->_say('Card failed to start: ' . ($@ =~ s/ at .*//sr));
+        return;
+    }
+    $self->{charge} = {handle => $h, cents => $due};
+    $self->{cardbtn}->set_label('Cancel card');
+    $self->_say('Card: ' . money($due) . ' sent to the reader');
+    $self->{charge}{timer} = Glib::Timeout->add($self->{poll_ms}, sub {$self->_card_poll});
+    return;
+}
+
+# Timer: ask the reader how the charge is going; returns false to stop polling
+sub _card_poll {
+    my ($self) = @_;
+    my $c      = $self->{charge} or return 0;
+    my $s      = eval {$self->{card}->poll($c->{handle})} || {state => 'pending', message => $@};
+    if ($s->{state} eq 'pending') {
+        $self->_say("Card: $s->{message}");
+        return 1;
+    }
+    $self->_card_done;
+    if ($s->{state} eq 'approved') {
+        $self->{cart}->pay('card', $c->{cents}, $s->{ref}, $self->{card}->name);
+        $self->_finish('Card approved');
+        return 0;
+    }
+    $self->_say("Card $s->{state}: $s->{message}");
+    return 0;
+}
+
+# Cancel the charge in progress
+sub _card_cancel {
+    my ($self) = @_;
+    my $c = $self->{charge} or return;
+    eval {$self->{card}->cancel($c->{handle})};
+    $self->_say('Card: cancel sent to the reader');
+    return;
+}
+
+# Forget the charge and restore the Card button
+sub _card_done {
+    my ($self) = @_;
+    $self->{charge} = undef;
+    $self->{cardbtn}->set_label('Card');
     return;
 }
 

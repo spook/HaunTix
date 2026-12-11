@@ -13,6 +13,7 @@ use htx::printer;
 use htx::receipt;
 use htx::store;
 use htx::admit;
+use htx::card;
 use htx::online;
 
 my %opt = (products => "$FindBin::RealBin/../share/demo/products.json");
@@ -100,7 +101,7 @@ my $pos = htx::pos->new(
     on_sale    => sub {finish_sale($store, $prn, $cfg, $_[0])},
     fullscreen => $opt{fullscreen},
     on_scan    => $gate ? sub {$gate->scan($_[0])} : undef,
-    on_card    => $opt{'demo-card'} ? sub {[1, 'demo-' . time, 'ok']} : undef,
+    card       => $opt{'demo-card'} ? htx::card->load('demo', $cfg) : htx::card->load_configured($cfg),
 );
 #>>>
 $pos->run;
@@ -135,7 +136,8 @@ Fill the screen, as on a station.
 
 =item B<--demo-card>
 
-Approve every card payment at once (no terminal).
+Use the demo card reader (approves after a second) instead of the
+configured C<[card] via> plug-in.
 
 =back
 
