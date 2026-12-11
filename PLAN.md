@@ -136,7 +136,8 @@ updates, wherever practical, so replication cannot conflict.
   future release drops them, write to the device directly.
 - Cash drawer: RJ12 to the receipt printer, kicked by an ESC/POS pulse.
 - Ticket printer: Datamax S-Class (and similar) in DPL, on a raw queue
-  (`lpr:tix-1`), as in v1 (`lib/htx/drv_dpl.pm`, still to port). Boca
+  (`lpr:tix-1`), as in v1. `htx::dpl` ports v1's DPL layout; not yet tried on a
+  printer, and not yet wired into the sale flow. Boca
   (FGL) is the alternative if new hardware is bought.
 - Wristbands: pre-printed stock, or a thermal wristband printer. To decide (§6).
 - Scanner: USB 2D imager that reads phone screens (Zebra DS2208 /
