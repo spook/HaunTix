@@ -9,10 +9,35 @@ use Pod::Usage;
 use htx::config;
 use htx::log;
 use htx::pos;
+use htx::printer;
+use htx::receipt;
 use htx::store;
 
 my %opt = (products => "$FindBin::RealBin/../share/demo/products.json");
 my $store;
+
+# Save a finished sale, then print its receipt (opening the drawer for cash);
+# a printer failure is logged and never loses the sale
+# Args: store (or undef), printer (or undef), config, settled cart
+sub finish_sale {
+    my ($store, $prn, $cfg, $cart) = @_;
+    my $id = $store ? $store->save_sale($cart, $opt{clerk}) : undef;
+    return $id
+        if !$prn;
+    my $cash = grep {$_->{method} eq 'cash'} $cart->payments;
+    #<<<
+    my $bytes = htx::receipt->build(venue    => $cfg->section('venue'),
+                                    sale_id  => $id,
+                                    clerk    => $opt{clerk},
+                                    lines    => [$cart->lines],
+                                    payments => [$cart->payments],
+                                    total    => $cart->total,
+                                    width    => $cfg->get('printer.width', 42),
+                                    kick     => $cash);
+    #>>>
+    eval {$prn->send($bytes); 1} or htx::log->error('receipt for %s: %s', $id // '-', $@);
+    return $id;
+}
 
 # Read the product list from a JSON file
 sub load_products {
@@ -47,6 +72,12 @@ if ($cfg->get('db.dsn')) {
                                  station => $cfg->need('station.id'));
     #>>>
 }
+#<<<
+my $prn = $cfg->get('printer.receipt')
+        ? htx::printer->new(target => $cfg->get('printer.receipt'))
+       : undef
+        ;
+#>>>
 my $products = $store ? $store->products : load_products($opt{products});
 htx::log->warn('no [db] dsn configured: demo products, sales not saved')
     if !$store;
@@ -54,7 +85,7 @@ htx::log->warn('no [db] dsn configured: demo products, sales not saved')
 #<<<
 my $pos = htx::pos->new(
     products   => $products,
-    on_sale    => $store ? sub {$store->save_sale($_[0], $opt{clerk})} : undef,
+    on_sale    => sub {finish_sale($store, $prn, $cfg, $_[0])},
     fullscreen => $opt{fullscreen},
     on_card    => $opt{'demo-card'} ? sub {[1, 'demo-' . time, 'ok']} : undef,
 );

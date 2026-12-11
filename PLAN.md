@@ -175,7 +175,9 @@ lines.
    reprint, session picker for timed admissions, receipt printing.
    *Also done:* drawer shifts (open, expected cash, close with over/short),
    voids as reversing sales, `htx::receipt` (ESC/POS bytes with cut and
-   drawer kick). Not yet wired into the screen; not yet tried on a printer.
+   drawer kick), `htx::printer` (USB device or TCP 9100), `bin/htx-shift`.
+   `htx-pos` prints a receipt after each sale (drawer kick for cash) when
+   `[printer] receipt` is set. Not yet tried on a real printer.
 3. **Replication:** two-station + home lab on VMs or spare boxes;
    partition and recovery drills.
 4. **Square Terminal:** sandbox integration, then a real device.

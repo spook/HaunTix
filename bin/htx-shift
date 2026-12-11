@@ -1,0 +1,94 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::RealBin/../lib";
+use Getopt::Long;
+use Pod::Usage;
+use htx::config;
+use htx::store;
+
+my %opt;
+
+# Parse a dollar amount ("150", "150.25", "$150") into cents
+sub cents {
+    my ($s) = @_;
+    die "not an amount: $s\n"
+        if !defined $s || $s !~ /^\$?(\d+)(?:\.(\d\d))?$/;
+    return $1 * 100 + ($2 // 0);
+}
+
+# Format cents as dollars
+sub dollars {
+    my ($c) = @_;
+    return sprintf '%s$%d.%02d', ($c < 0 ? '-' : q{}), int(abs($c) / 100), abs($c) % 100;
+}
+
+#
+# --- Main ---
+#
+#<<<
+GetOptions(
+    \%opt,
+    'clerk=s',
+    'help|h',
+) or pod2usage(2);
+#>>>
+pod2usage(1) if $opt{help};
+my ($cmd, $amt) = @ARGV;
+pod2usage(2) if !$cmd || $cmd !~ /^(open|close|status)$/;
+
+my $cfg = htx::config->load;
+#<<<
+my $s = htx::store->connect(dsn     => $cfg->need('db.dsn'),
+                            user    => $cfg->get('db.user'),
+                            pass    => $cfg->get('db.pass'),
+                            station => $cfg->need('station.id'));
+#>>>
+my $sh = $s->current_shift;
+
+if ($cmd eq 'open') {
+    my $id = $s->open_shift($opt{clerk}, cents($amt));
+    print "Opened $id with bank " . dollars(cents($amt)) . "\n";
+}
+elsif ($cmd eq 'status') {
+    die "No open shift on this station\n"
+        if !$sh;
+    print "$sh open; drawer should hold " . dollars($s->expected_cash($sh)) . "\n";
+}
+else {
+    die "No open shift on this station\n"
+        if !$sh;
+    my $exp  = $s->expected_cash($sh);
+    my $over = $s->close_shift($sh, cents($amt));
+    #<<<
+    printf "Closed %s: expected %s, counted %s, %s\n",
+        $sh, dollars($exp), dollars(cents($amt)),
+        $over == 0 ? 'balanced' : $over > 0 ? 'over ' . dollars($over) : 'short ' . dollars(-$over);
+    #>>>
+}
+
+__END__
+
+=head1 NAME
+
+htx-shift - open, check and close a station's cash-drawer shift
+
+=head1 SYNOPSIS
+
+htx-shift [--clerk NAME] open AMOUNT
+
+htx-shift status
+
+htx-shift close COUNTED
+
+=head1 DESCRIPTION
+
+C<open> records the starting bank. C<status> shows what the drawer should
+hold now: the bank plus net cash taken, with change and voids counted.
+C<close> records the counted cash and reports over or short. Sales made
+while a shift is open are tied to it.
+
+Uses the station's C<[db]> and C<[station]> configuration (see L<htx::config>).
+
+=cut
