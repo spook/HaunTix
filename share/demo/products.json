@@ -1,0 +1,10 @@
+[
+  {"product_id": "ADM-A", "code": "ADA", "name": "Admission\nAdult",   "kind": "admission", "price_cents": 1500, "color": "#2e7d32"},
+  {"product_id": "ADM-C", "code": "ADC", "name": "Admission\nChild",   "kind": "admission", "price_cents": 1200, "color": "#2e7d32"},
+  {"product_id": "ADM-S", "code": "ADS", "name": "Admission\nSenior",  "kind": "admission", "price_cents": 1200, "color": "#2e7d32"},
+  {"product_id": "ADM-U", "code": "ADU", "name": "Under 3\nFree",      "kind": "admission", "price_cents": 0,    "color": "#2e7d32"},
+  {"product_id": "ADD-1", "code": "AD1", "name": "Add-on\nOne",        "kind": "addon",     "price_cents": 300,  "color": "#ef6c00"},
+  {"product_id": "ADD-2", "code": "AD2", "name": "Add-on\nTwo",        "kind": "addon",     "price_cents": 500,  "color": "#ef6c00"},
+  {"product_id": "ADD-3", "code": "AD3", "name": "Add-on\nThree",      "kind": "addon",     "price_cents": 800,  "color": "#ef6c00"},
+  {"product_id": "RET-1", "code": "RT1", "name": "Retail\nItem",       "kind": "retail",    "price_cents": 1000, "color": "#1565c0"}
+]

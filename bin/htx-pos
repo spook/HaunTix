@@ -1,0 +1,75 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::RealBin/../lib";
+use Getopt::Long;
+use JSON::PP;
+use Pod::Usage;
+use htx::log;
+use htx::pos;
+
+my %opt = (products => "$FindBin::RealBin/../share/demo/products.json");
+
+# Read the product list from a JSON file
+sub load_products {
+    my ($file) = @_;
+    open my $fh, '<', $file or die "$file: $!\n";
+    my $p = JSON::PP->new->decode(do {local $/; <$fh>});
+    close $fh;
+    return $p;
+}
+
+#
+# --- Main ---
+#
+#<<<
+GetOptions(
+    \%opt,
+    'products=s',
+    'fullscreen|f',
+    'demo-card',
+    'help|h',
+) or pod2usage(2);
+#>>>
+pod2usage(1) if $opt{help};
+htx::log->setup(tag => 'pos');
+
+#<<<
+my $pos = htx::pos->new(
+    products   => load_products($opt{products}),
+    fullscreen => $opt{fullscreen},
+    on_card    => $opt{'demo-card'} ? sub {[1, 'demo-' . time, 'ok']} : undef,
+);
+#>>>
+$pos->run;
+
+__END__
+
+=head1 NAME
+
+htx-pos - HaunTix v2 point-of-sale screen (development skeleton)
+
+=head1 SYNOPSIS
+
+htx-pos [--products FILE] [--fullscreen] [--demo-card]
+
+=head1 OPTIONS
+
+=over
+
+=item B<--products> FILE
+
+JSON product list (default: share/demo/products.json).
+
+=item B<--fullscreen>, B<-f>
+
+Fill the screen, as on a station.
+
+=item B<--demo-card>
+
+Approve every card payment at once (no terminal).
+
+=back
+
+=cut
