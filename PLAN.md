@@ -180,6 +180,12 @@ lines.
    `[printer] receipt` is set. Not yet tried on a real printer.
 3. **Replication:** two-station + home lab on VMs or spare boxes;
    partition and recovery drills.
+   *Lab done Dec 10th, 2026:* `tools/htx-replab` runs stations A and B plus
+   home on local MariaDB servers with multi-source GTID replication and
+   per-station DDL. All 11 checks pass: normal sales, both stations selling
+   through a split, convergence after it heals, totals equal everywhere, and
+   catch-up after a station restart. Still to do on real hardware: WireGuard
+   to home, and replication users with passwords instead of root.
 4. **Square Terminal:** sandbox integration, then a real device.
 5. **Ticket Tailor:** sync-in, local mirror, scan-and-check-in, capacity feed.
 6. **Printing:** ticket and wristband formats.

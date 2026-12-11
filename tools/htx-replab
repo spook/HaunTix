@@ -1,0 +1,215 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::RealBin/../lib";
+use DBI;
+use File::Path qw(make_path remove_tree);
+use Getopt::Long;
+use Pod::Usage;
+use Time::HiRes qw(sleep);
+use htx::cart;
+use htx::schema;
+use htx::store;
+
+#<<<
+my %NODE = (
+    A => {port => 3401, sid => 11, dom => 1, station => 1},
+    B => {port => 3402, sid => 12, dom => 2, station => 1},
+    H => {port => 3403, sid => 13, dom => 3, station => 0},
+);
+#>>>
+my %opt = (dir => '/tmp/htx-replab');
+my @fail;
+
+# Report a check result and remember failures
+sub check {
+    my ($ok, $what) = @_;
+    print(($ok ? 'ok    ' : 'FAIL  ') . "$what\n");
+    push @fail, $what
+        if !$ok;
+    return $ok;
+}
+
+# Connect as root to one lab node
+sub dbh {
+    my ($n, $db) = @_;
+    my $dsn = "DBI:mysql:host=127.0.0.1;port=$NODE{$n}{port}" . ($db ? ";database=$db" : q{});
+    return DBI->connect($dsn, 'root', q{}, {RaiseError => 1, PrintError => 0});
+}
+
+# Create and start one mariadbd instance
+sub start_node {
+    my ($n) = @_;
+    my $d = "$opt{dir}/$n";
+    if (!-d "$d/data") {
+        make_path("$d/data");
+        system(   "mariadb-install-db --no-defaults --datadir=$d/data"
+                . " --auth-root-authentication-method=normal >$d/install.log 2>&1") == 0
+            or die "install-db $n failed; see $d/install.log\n";
+    }
+    #<<<
+    my @args = ('--no-defaults', "--datadir=$d/data", "--socket=$d/sock",
+                '--bind-address=127.0.0.1', "--port=$NODE{$n}{port}",
+                "--server-id=$NODE{$n}{sid}", "--gtid-domain-id=$NODE{$n}{dom}",
+                "--log-bin=$d/data/bin", '--binlog-format=ROW',
+                '--log-slave-updates=0', "--log-error=$d/err.log",
+                "--pid-file=$d/pid");
+    #>>>
+    system("mariadbd @args >/dev/null 2>&1 &");
+    for (1 .. 60) {
+        return 1
+            if eval {dbh($n)->ping};
+        sleep 0.25;
+    }
+    die "node $n did not start; see $d/err.log\n";
+}
+
+# Stop one instance
+sub stop_node {
+    my ($n) = @_;
+    my $pf = "$opt{dir}/$n/pid";
+    return
+        if !-e $pf;
+    open my $fh, '<', $pf or return;
+    chomp(my $pid = <$fh>);
+    kill 'TERM', $pid;
+    for (1 .. 40) {
+        last if !kill 0, $pid;
+        sleep 0.25;
+    }
+    return;
+}
+
+# Build the schema locally (kept out of the binlog) and point each node at its peers
+sub setup_node {
+    my ($n) = @_;
+    my $h = dbh($n);
+    $h->do('set session sql_log_bin = 0');
+    $h->do('create database if not exists htx');
+    $h->do('use htx');
+    htx::schema->migrate($h, "$FindBin::RealBin/../share/sql/v2", local_only => 1);
+    for my $peer (grep {$_ ne $n && $NODE{$_}{station}} sort keys %NODE) {
+        #<<<
+        $h->do("change master '$peer' to master_host = '127.0.0.1',"
+             . " master_port = $NODE{$peer}{port}, master_user = 'root', master_password = '',"
+             . " master_use_gtid = slave_pos, master_connect_retry = 1");
+        #>>>
+        $h->do("start slave '$peer'");
+    }
+    return;
+}
+
+# Ring up one cash sale on a station
+sub sell {
+    my ($n, $cents) = @_;
+    my $s = htx::store->new(dbh => dbh($n, 'htx'), station => $n);
+    my $c = htx::cart->new;
+    $c->add({product_id => 'ADM', name => 'Admission', price_cents => $cents}, 1);
+    $c->pay('cash', $cents);
+    return $s->save_sale($c, 'lab');
+}
+
+# Wait until every node holds the same set of sales; returns the count, or 0 on timeout
+sub converge {
+    my ($want, $secs) = @_;
+    for (1 .. $secs * 4) {
+        my %seen;
+        for my $n (sort keys %NODE) {
+            my $ids = dbh($n, 'htx')->selectcol_arrayref('select sale_id from sale order by 1');
+            $seen{join ',', @$ids} = scalar @$ids;
+        }
+        my @k = keys %seen;
+        return $seen{$k[0]}
+            if @k == 1 && $seen{$k[0]} == $want;
+        sleep 0.25;
+    }
+    return 0;
+}
+
+#
+# --- Main ---
+#
+#<<<
+GetOptions(
+    \%opt,
+    'dir=s',
+    'keep',
+    'help|h',
+) or pod2usage(2);
+#>>>
+pod2usage(1) if $opt{help};
+remove_tree($opt{dir});
+make_path($opt{dir});
+start_node($_) for sort keys %NODE;
+setup_node($_) for sort keys %NODE;
+
+check(sell('A', 1500) =~ /^A-/, 'sale on station A');
+check(sell('B', 1200) =~ /^B-/, 'sale on station B');
+check(converge(2, 10) == 2, 'A, B and home all hold both sales');
+
+# Partition: station B loses the LAN and keeps selling; so does A
+dbh('B')->do("stop slave 'A'");
+dbh('A')->do("stop slave 'B'");
+dbh('H')->do("stop slave 'B'");
+my @offline = (sell('A', 800), sell('B', 300), sell('B', 1500));
+check(@offline == 3, 'both stations keep selling while cut off');
+my $bsees = dbh('B', 'htx')->selectcol_arrayref('select sale_id from sale');
+#<<<
+check(@$bsees == 4 && !grep({$_ eq $offline[0]} @$bsees),
+      'B has its own offline sales but not A\'s');
+#>>>
+
+# Heal
+dbh('B')->do("start slave 'A'");
+dbh('A')->do("start slave 'B'");
+dbh('H')->do("start slave 'B'");
+check(converge(5, 15) == 5, 'after reconnect all nodes converge on 5 sales');
+
+my %tot;
+$tot{$_} = dbh($_, 'htx')->selectrow_array('select sum(total_cents) from sale') for sort keys %NODE;
+check(keys(%{{reverse %tot}}) == 1 && $tot{H} == 5300, "totals agree everywhere ($tot{H} cents)");
+
+# Station A reboots
+stop_node('A');
+sell('B', 1000);
+start_node('A');
+dbh('A')->do("start all slaves");
+check(converge(6, 15) == 6, 'station A catches up after a restart');
+
+for my $n (sort keys %NODE) {
+    my $st  = dbh($n)->selectall_arrayref('show all slaves status', {Slice => {}});
+    my @bad = grep {$_->{Slave_SQL_Running} ne 'Yes' || $_->{Last_SQL_Errno}} @$st;
+    check(!@bad, "node $n: replication threads healthy");
+}
+
+if (!$opt{keep}) {
+    stop_node($_) for sort keys %NODE;
+    remove_tree($opt{dir});
+}
+print @fail ? scalar(@fail) . " check(s) failed\n" : "all checks passed\n";
+exit(@fail ? 1 : 0);
+
+__END__
+
+=head1 NAME
+
+htx-replab - replication drill: two POS stations and an off-site copy
+
+=head1 SYNOPSIS
+
+htx-replab [--dir DIR] [--keep]
+
+=head1 DESCRIPTION
+
+Starts three local MariaDB servers (stations A and B, home H) on ports
+3401-3403, builds the v2 schema on each with DDL kept out of the binlog,
+and sets up multi-source GTID replication: each station pulls from the
+other, and home pulls from both. Then it drills the cases that matter at a
+booth: normal sales, a network split with both stations still selling,
+reconnection, and a station restart. Each check prints ok or FAIL.
+
+Needs only the distro MariaDB server package; nothing is downloaded.
+C<--keep> leaves the servers running for a look around.
+
+=cut
