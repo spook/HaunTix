@@ -6,6 +6,8 @@ use lib 'lib';
 use htx::card;
 use htx::config;
 use htx::http;
+use htx::card::square;
+use File::Temp ();
 
 # Fake HTTP::Tiny: replays canned responses, records requests
 package FakeHTTP {
@@ -88,4 +90,47 @@ is($sq->poll($co2)->{state}, 'pending', 'cancel requested still pending');
 like($sq->poll($co2)->{message}, qr/Canceled \(BUYER_CANCELED\)/, 'canceled with reason');
 ok(!eval {$sq->start(100, 'x'); 1}, 'API error dies');
 like($@, qr/400 device offline/, 'error detail reported');
+
+# Sealed token: gpg-symmetric file, label line then token, checked against sandbox
+SKIP: {
+    skip 'no gpg', 3
+        if !-x '/usr/bin/gpg';
+    my $dir = File::Temp::tempdir(CLEANUP => 1);
+    chmod 0700, $dir;
+    $ENV{GNUPGHOME} = $dir;
+    open my $pf, '>', "$dir/pass" or die $!;
+    print $pf "fixture-passphrase\n";
+    close $pf;
+    for my $env (qw(sandbox production)) {
+        #<<<
+        open my $g, '|-', '/usr/bin/gpg', qw(--batch --quiet --yes --symmetric --pinentry-mode loopback
+            --passphrase-file), "$dir/pass", '-o', "$dir/$env.gpg"
+            or die $!;
+        #>>>
+        print $g "$env\nfixture-token-$env\n";
+        close $g;
+    }
+    my $sealed = sub {
+        my ($sandbox, $file) = @_;
+        my $c = htx::card::square->new(name => 'square');
+        $c->{cfg} = bless {
+            cfg => {
+                square => {
+                    sandbox          => $sandbox,
+                    token_gpg        => $file,
+                    token_passphrase => "$dir/pass"
+                }
+            },
+            files => []
+            },
+            'htx::config';
+        return $c->_token;
+    };
+    is $sealed->(1, "$dir/sandbox.gpg"), 'fixture-token-sandbox', 'sealed sandbox token read';
+    is $sealed->(0, "$dir/production.gpg"), 'fixture-token-production',
+        'sealed production token read';
+    ok !eval {$sealed->(1, "$dir/production.gpg"); 1} && $@ =~ /sealed for 'production'/,
+        'production token refused on a sandbox station';
+}
+
 done_testing;

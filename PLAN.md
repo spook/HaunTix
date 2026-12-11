@@ -213,10 +213,18 @@ lines.
 4. **Card payments:** sandbox integration, then a real device.
    *Plug-ins done Dec 10th, 2026:* `htx::card` (base), `htx::card::demo`,
    `htx::card::square` (Terminal checkout, status polling, cancel), and the
-   non-blocking card flow on the POS screen. Tested against canned Square
-   responses; next is the Square sandbox (needs a developer account and
-   token), then device pairing.
+   non-blocking card flow on the POS screen.
+   *Sandbox verified Dec 10th, 2026:* checkouts against Square's sandbox
+   test devices came back as the plug-in expects: approved with a payment
+   ID, buyer cancel (`BUYER_CANCELED`), timeout (`TIMED_OUT`), and our own
+   cancel of a never-picked-up checkout (`SELLER_CANCELED`). The token can
+   come from the farm's existing gpg-sealed store (`token_gpg`,
+   `token_passphrase`) instead of a plaintext `access_token`. Next: device
+   pairing with a real Terminal.
 5. **Ticket Tailor:** sync-in, local mirror, scan-and-check-in, capacity feed.
+   *Blocked Dec 10th, 2026:* no TT API key exists yet; the farm tooling
+   reads TT through order mail. Steve creates one in TT's box-office
+   settings before the field names can be checked against the real API.
    *Core done Dec 10th, 2026, as plug-ins:* `htx::online` (base),
    `htx::online::tt` (paged sync, check-ins), `htx::admit` (verdicts ok,
    used, void, wrong day, unknown; every scan recorded), `htx::outbox`,
